@@ -1,0 +1,13 @@
+name: Restore the encrypted daily feeds
+description: Read the newest snapshot without contacting the provider
+runs:
+  using: composite
+  steps:
+    - id: today
+      shell: bash
+      run: echo "date=$(date -u +%F)" >> "$GITHUB_OUTPUT"
+    - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: target/daily-feeds.bin
+        key: news-daily-v1-${{ steps.today.outputs.date }}
+        restore-keys: news-daily-v1-

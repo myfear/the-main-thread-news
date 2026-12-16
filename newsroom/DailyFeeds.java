@@ -65,6 +65,30 @@ final class DailyFeeds {
         return HexFormat.of().parseHex(secret);
     }
 
+    static ObjectNode load() {
+        try {
+            if (Files.size(FILE) > 20L * Fetch.FEED.limit() * 2) throw new IOException("Oversized snapshot");
+            var snapshot = decrypt(Files.readAllBytes(FILE), cacheKey(), Instant.now());
+            if (!(snapshot.get("feeds") instanceof ObjectNode contents)) throw new IOException("Missing feeds");
+            String status = "Using daily feeds fetched at " + Instant.parse(snapshot.path("fetched").asText());
+            Plan.report("GITHUB_STEP_SUMMARY", status);
+            System.out.println(status);
+            return contents;
+        } catch (IOException | GeneralSecurityException | RuntimeException e) {
+            // A cache miss or authentication failure must never initiate another refresh.
+            System.err.println("::warning::Daily snapshot is missing, invalid or expired.");
+            return Newsroom.JSON.createObjectNode();
+        }
+    }
+
+    static Feeds.Feed read(ObjectNode snapshot, ObjectNode source, Instant since, Instant until) throws IOException {
+        String xml = snapshot.path(source.get("url").asText()).textValue();
+        if (xml == null) throw new IOException("Missing daily feed");
+        // Allow a day of upstream caching plus a day between refreshes, including a DST change.
+        Instant earliest = until.minus(Duration.ofHours(50));
+        return parse(source, xml, since.isBefore(earliest) ? since : earliest, until);
+    }
+
     static String request(String url, String key) {
         if (!url.matches("https://[a-z0-9-]+\\.substack\\.com/feed") || !key.matches("[A-Za-z0-9_-]+")) {
             throw new IllegalArgumentException("Invalid rss2json configuration");
@@ -73,13 +97,19 @@ final class DailyFeeds {
                 + "&format=xml&count=20&api_key=" + key;
     }
 
-    static Feeds.Feed verify(ObjectNode source, String xml, Instant now) throws IOException {
-        var feed = Feeds.parseFeed(xml, source, Instant.MIN, now);
+    private static Feeds.Feed parse(ObjectNode source, String xml, Instant since, Instant until) throws IOException {
+        var feed = Feeds.parseFeed(xml, source, since, until);
         String host = URI.create(source.get("url").asText()).getHost();
-        if (feed.items().isEmpty() || feed.items().stream()
+        if (feed.items().stream()
                 .anyMatch(item -> !host.equals(URI.create(item.get("url").asText()).getHost()))) {
-            throw new IOException("Missing or unexpected publisher links");
+            throw new IOException("Unexpected publisher link");
         }
+        return feed;
+    }
+
+    static Feeds.Feed verify(ObjectNode source, String xml, Instant now) throws IOException {
+        var feed = parse(source, xml, Instant.MIN, now);
+        if (feed.items().isEmpty()) throw new IOException("Missing publisher entries");
         return feed;
     }
 

@@ -5,12 +5,16 @@ on:
     paths:
       - 'config/**'
       - 'newsroom/**'
+      - '.github/actions/daily-feeds/**'
+      - '.github/workflows/daily-feeds.yml'
       - '.github/actions/jbang/**'
       - '.github/workflows/validate-feeds.yml'
   pull_request:
     paths:
       - 'config/**'
       - 'newsroom/**'
+      - '.github/actions/daily-feeds/**'
+      - '.github/workflows/daily-feeds.yml'
       - '.github/actions/jbang/**'
       - '.github/workflows/validate-feeds.yml'
   workflow_dispatch:
@@ -26,5 +30,10 @@ jobs:
         with:
           persist-credentials: false
       - uses: ./.github/actions/jbang
+      - uses: ./.github/actions/daily-feeds
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
       - name: Check configured publishers and discovery
+        env:
+          USE_DAILY_FEEDS: ${{ github.event_name != 'pull_request' && github.ref == 'refs/heads/main' }}
+          NEWS_FEED_CACHE_KEY: ${{ github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && secrets.NEWS_FEED_CACHE_KEY || '' }}
         run: jbang newsroom/Newsroom.java feeds

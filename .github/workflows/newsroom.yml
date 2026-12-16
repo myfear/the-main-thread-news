@@ -49,11 +49,15 @@ jobs:
       - name: Run offline newsroom checks
         if: inputs.rebuild || steps.plan.outputs.collect == 'true'
         uses: ./.github/actions/checks
+      - uses: ./.github/actions/daily-feeds
+        if: steps.plan.outputs.collect == 'true'
       - name: Collect and rank public sources
         if: steps.plan.outputs.collect == 'true'
         id: shortlist
         env:
           EDITION: ${{ steps.plan.outputs.edition }}
+          USE_DAILY_FEEDS: 'true'
+          NEWS_FEED_CACHE_KEY: ${{ secrets.NEWS_FEED_CACHE_KEY }}
         run: jbang newsroom/Newsroom.java collect "$EDITION"
       - uses: ./.github/actions/bob
         if: steps.shortlist.outputs.ready == 'true'

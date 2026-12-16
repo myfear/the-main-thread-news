@@ -153,6 +153,31 @@ final class FeedTests {
         String feed = rss(item("/p/public", FULL, "", END.toString()));
         check(DailyFeeds.verify(source, feed, END).items().size() == 1, "Original publisher URL");
         reject(() -> DailyFeeds.verify(source, rss(item("https://other.example/p/story", FULL, "", END.toString())), END));
+        String atom = """
+                <feed xmlns="http://www.w3.org/2005/Atom"><title>Letters</title>
+                <entry><title>Java threads</title><link href="https://letters.substack.com/p/original"/>
+                <id>original</id><published>2026-12-09T01:00:00Z</published><content type="html">Java</content></entry>
+                <entry><title>Future</title><link href="/p/future"/><published>2026-12-12T00:00:00Z</published></entry>
+                <entry><title>Old</title><link href="/p/old"/><published>2026-12-08T00:00:00Z</published></entry>
+                </feed>
+                """;
+        var stored = Newsroom.JSON.createObjectNode().put(url, atom);
+        Fetch.Downloader offline = (address, resource) -> { throw new AssertionError("Unexpected network request"); };
+        var cached = Feeds.collect(START, END, false, List.of(source), offline, stored);
+        check(cached.items().size() == 1 && cached.items().getFirst().get("url").asText()
+                .equals("https://letters.substack.com/p/original") && cached.items().getFirst().path("publisher").asText()
+                .equals("Letters") && cached.reports().getFirst().path("canonical").asText().equals(url),
+                "Late arrival, original link, publisher and cutoff");
+        var reused = Feeds.collect(START, END, true, List.of(source), offline, stored);
+        check(reused.reports().getFirst().path("via").asText().equals("rss2json")
+                && reused.items().size() == 2, "Validation reuses all available history");
+        var missing = Feeds.collect(START, END, false, List.of(source), offline, Newsroom.JSON.createObjectNode());
+        check(missing.reports().getFirst().has("error") && missing.items().isEmpty(), "Cache miss is isolated");
+        var mixed = Feeds.collect(START, END, false, List.of(source, SOURCE), (address, resource) -> {
+            check(address.equals(FEED), "A daily feed was fetched directly");
+            return new Fetch.Page(URI.create(address), "application/rss+xml", feed);
+        }, stored);
+        check(mixed.items().size() == 2 && !mixed.reports().getLast().has("via"), "Other sources stay direct");
         var snapshot = Newsroom.JSON.createObjectNode().put("fetched", END.toString());
         snapshot.putObject("feeds").put(url, feed);
         byte[] key = new byte[32];

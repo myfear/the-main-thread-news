@@ -404,7 +404,8 @@ final class Feeds {
         }
     }
 
-    private static Collected read(ObjectNode source, Instant since, Instant until, boolean validate, Fetch.Downloader get) {
+    private static Collected read(ObjectNode source, Instant since, Instant until, boolean validate, Fetch.Downloader get,
+            ObjectNode daily) {
         String url = source.get("url").asText();
         String kind = source.get("kind").asText();
         var report = object().put("url", url).put("kind", kind);
@@ -413,6 +414,9 @@ final class Feeds {
             Feed feed;
             if (kind.equals("hn")) {
                 feed = hackerNews(since, until, get);
+            } else if (daily != null && DailyFeeds.enabled(source)) {
+                report.put("via", "rss2json");
+                feed = DailyFeeds.read(daily, source, validate ? Instant.MIN : since, until);
             } else {
                 var response = get.get(url, Fetch.FEED);
                 canonical = response.url().toString();
@@ -447,13 +451,19 @@ final class Feeds {
     }
 
     static Result collect(Instant since, Instant until, boolean validate) throws Exception {
-        return collect(since, until, validate, sources(), Fetch::download);
+        var daily = "true".equals(System.getenv("USE_DAILY_FEEDS")) ? DailyFeeds.load() : null;
+        return collect(since, until, validate, sources(), Fetch::download, daily);
     }
 
     static Result collect(Instant since, Instant until, boolean validate, List<ObjectNode> sources,
             Fetch.Downloader get) throws Exception {
+        return collect(since, until, validate, sources, get, null);
+    }
+
+    static Result collect(Instant since, Instant until, boolean validate, List<ObjectNode> sources,
+            Fetch.Downloader get, ObjectNode daily) throws Exception {
         if (!since.isBefore(until)) throw new IllegalArgumentException("Expected a valid collection interval");
-        var collected = parallel(sources, source -> read(source, since, until, validate, get));
+        var collected = parallel(sources, source -> read(source, since, until, validate, get, daily));
         var result = new Result(new ArrayList<>(), new ArrayList<>(), new ArrayList<>());
         var seen = new HashSet<String>();
         for (var source : collected) {
