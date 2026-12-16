@@ -2,7 +2,7 @@
 
 A twice-daily technical newspaper about Java, the JVM, Quarkus and applied AI. GitHub Actions collects public articles. IBM Bob Shell drafts short English briefs. [Quarkus Roq](https://iamroq.dev/docs/) renders the Markdown to static HTML for GitHub Pages.
 
-The [source directory](config/sources.yml) includes project blogs, Hacker News, JVM Weekly and Engineering With Java. The Main Thread appears only as related reading. Reddit is deferred to a separate project.
+The [source directory](config/sources.yml) combines project blogs, Hacker News and technical newsletters. JVM Weekly and Engineering With Java cover the Java ecosystem. Publications such as Artificial Code, The Software Maker and The Generative Programmer contribute field reports on LangChain4j, MCP and coding agents. The Main Thread appears only as related reading. Reddit is deferred to a separate project.
 
 ## Read an edition
 

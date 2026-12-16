@@ -130,6 +130,12 @@ const publicationNames = {
   'blog.modelcontextprotocol.io': 'Model Context Protocol',
   'www.jvm-weekly.com': 'JVM Weekly',
   'javabulletin.substack.com': 'Engineering With Java',
+  'artificialcode.substack.com': 'Artificial Code',
+  'www.gorkem-ercan.com': 'The Software Maker',
+  'generativeprogrammer.com': 'The Generative Programmer',
+  'www.decodingai.com': 'Decoding AI Magazine',
+  'adamtornhill.substack.com': 'Code for Humans and Machines',
+  'wonderingaboutai.substack.com': 'Wondering About AI',
   'www.the-main-thread.com': 'The Main Thread',
   'hn.algolia.com': 'Hacker News',
   'news.ycombinator.com': 'Hacker News'

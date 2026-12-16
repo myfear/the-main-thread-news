@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { load } from 'cheerio'
-import { render } from '../scripts/views.mjs'
+import { render, searchCredit } from '../scripts/views.mjs'
 
 const base = '/the-main-thread-news/'
 const home = { type: 'home', path: '/' }
@@ -41,6 +41,25 @@ function view(page, items = stories, prefix = base) {
 
 const links = selection => selection.toArray().map(el => el.attribs.href)
 const permalink = story => base + story.path.slice(1)
+
+test('Substack feed links, bylines and search use the same publication names', () => {
+  const entries = [
+    ['artificialcode.substack.com', 'Artificial Code'],
+    ['www.gorkem-ercan.com', 'The Software Maker'],
+    ['generativeprogrammer.com', 'The Generative Programmer'],
+    ['www.decodingai.com', 'Decoding AI Magazine'],
+    ['adamtornhill.substack.com', 'Code for Humans and Machines'],
+    ['wonderingaboutai.substack.com', 'Wondering About AI']
+  ]
+  const sources = entries.map(([host]) => ({ kind: 'substack', url: `https://${host}/feed` }))
+  const $ = load(render({ page: { type: 'sources', path: '/sources/' }, sources, stories: [], topics }))
+  for (const [host, name] of entries) {
+    assert.equal($(`main a[href="https://${host}/feed"]`).text(), name)
+    const story = { ...feed, url: `https://${host}/p/example`, publisher: host }
+    assert.equal(searchCredit(story).publisher, name)
+    assert.ok(view(home, [story])('main .byline a').text().startsWith('Original at ' + name + ' — '))
+  }
+})
 
 test('topic results filter each edition while search counts cover the full publication', () => {
   const $ = view(java)
