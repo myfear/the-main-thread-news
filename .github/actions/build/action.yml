@@ -7,5 +7,10 @@ runs:
       with:
         distribution: temurin
         java-version: '25'
-    - run: npm run build
+        cache: maven
+    - name: Export with Maven from the hosted runner
+      run: |
+        npm run prepare-site
+        mvn --batch-mode --no-transfer-progress verify
+        npm run check-site
       shell: bash
