@@ -129,8 +129,8 @@ final class FeedTests {
                 return denied;
             });
             throw new AssertionError("Denied feed accepted");
-        } catch (IOException expected) {
-            check(calls.get() == 2 && expected.getMessage().equals(
+        } catch (Fetch.InteractiveChallenge expected) {
+            check(!expected.direct && calls.get() == 2 && expected.getMessage().equals(
                     "HTTP 403 on publisher.example after 1 redirects (interactive challenge)"), "Safe denial report");
         }
     }
@@ -217,6 +217,20 @@ final class FeedTests {
         check(result.items().size() == 1 && result.related().size() == 1, "Related reading and aliases");
         check(result.reports().get(1).get("error").asText().contains("Duplicate")
                 && result.reports().get(2).get("error").asText().equals("HTTP 503"), "Source failure isolation");
+
+        var blocked = Feeds.collect(START, END, true, list.subList(0, 3), (url, resource) -> {
+            if (url.contains("alias")) throw new Fetch.InteractiveChallenge(URI.create(url), 1);
+            return Fetch.download(url, resource, request -> {
+                var response = new BasicClassicHttpResponse(403);
+                if (!url.contains("broken")) response.addHeader("cf-mitigated", "challenge");
+                return response;
+            });
+        });
+        check(blocked.items().isEmpty() && blocked.reports().stream().allMatch(r -> r.has("error")),
+                "Refused requests never supply stories");
+        check(blocked.reports().getFirst().path("interactiveChallenge").asBoolean()
+                && !blocked.reports().get(1).has("interactiveChallenge")
+                && !blocked.reports().get(2).has("interactiveChallenge"), "Only direct interactive challenges are flagged");
 
         String old = rss(item("https://publisher.example/1", FULL, "", "2025-11-11T00:00:00+0000")
                 + item("https://publisher.example/2", FULL, "", "11 Dec 2025 00:00:00 UTC"));

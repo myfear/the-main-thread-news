@@ -33,6 +33,15 @@ final class Fetch {
 
     record Page(URI url, String type, String body) {}
 
+    static final class InteractiveChallenge extends IOException {
+        final boolean direct;
+
+        InteractiveChallenge(URI url, int redirects) {
+            super("HTTP 403 on " + url.getHost() + " after " + redirects + " redirects (interactive challenge)");
+            direct = redirects == 0;
+        }
+    }
+
     @FunctionalInterface
     interface Downloader {
         Page get(String url, Resource resource) throws IOException;
@@ -155,9 +164,10 @@ final class Fetch {
                         if (response.getCode() == 403) {
                             // Never log a challenge page, redirect URL, or raw response headers.
                             var mitigation = response.getFirstHeader("cf-mitigated");
-                            boolean challenge = mitigation != null && "challenge".equalsIgnoreCase(mitigation.getValue());
-                            throw new IOException("HTTP 403 on " + url.getHost() + " after " + hop + " redirects"
-                                    + (challenge ? " (interactive challenge)" : ""));
+                            if (mitigation != null && "challenge".equalsIgnoreCase(mitigation.getValue())) {
+                                throw new InteractiveChallenge(url, hop);
+                            }
+                            throw new IOException("HTTP 403 on " + url.getHost() + " after " + hop + " redirects");
                         }
                         if (response.getCode() != 200) throw new IOException("HTTP " + response.getCode());
                         var entity = response.getEntity();

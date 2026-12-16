@@ -97,14 +97,10 @@ public class Newsroom {
         long start = System.nanoTime();
         var result = Feeds.collect(since, plan.until(), false);
         long collected = System.nanoTime();
+        Feeds.summarize(result.reports());
         if (result.reports().stream().noneMatch(r -> !r.path("kind").asText().equals("related")
                 && !r.hasNonNull("error"))) {
             throw new IllegalStateException("No primary sources available");
-        }
-        for (var report : result.reports()) {
-            if (report.hasNonNull("error")) {
-                System.err.println("Skipped source " + URI.create(report.path("url").asText()).getHost());
-            }
         }
         var candidates = shortlist(result.items(), history, plan.until());
         System.out.printf("%s collected %d items in %d ms, shortlisted %d in %d ms%n",

@@ -431,6 +431,9 @@ final class Feeds {
             }
             return new Collected(report, items);
         } catch (Exception e) {
+            if (e instanceof Fetch.InteractiveChallenge challenge && challenge.direct) {
+                report.put("interactiveChallenge", true);
+            }
             String error = e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage();
             return new Collected(report.put("error", tidy(error, 160)), List.of());
         }
@@ -466,10 +469,26 @@ final class Feeds {
         return result;
     }
 
+    static void summarize(List<ObjectNode> reports) throws IOException {
+        long available = reports.stream().filter(r -> !r.has("error")).count();
+        Plan.report("GITHUB_STEP_SUMMARY", "Checked " + available + " of " + reports.size() + " sources successfully.");
+        for (var report : reports) {
+            if (!report.has("error")) continue;
+            // Use only the configured hostname and fixed text in workflow commands and Markdown.
+            String host = URI.create(report.get("url").asText()).getHost();
+            String reason = report.path("interactiveChallenge").asBoolean()
+                    ? " (HTTP 403, interactive challenge)" : "";
+            String message = "Skipped source " + host + reason;
+            Plan.report("GITHUB_STEP_SUMMARY", "- " + message);
+            System.err.println(("true".equals(System.getenv("GITHUB_ACTIONS")) ? "::warning::" : "") + message);
+        }
+    }
+
     static void validate() throws Exception {
         Instant until = Instant.now();
         var reports = collect(until.minus(Duration.ofHours(6)), until, true).reports;
         for (var report : reports) System.out.println(Newsroom.JSON.writeValueAsString(report));
+        summarize(reports);
         if (reports.isEmpty() || reports.stream().anyMatch(report -> report.has("error"))) {
             throw new IOException("Feed validation failed");
         }
