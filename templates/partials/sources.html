@@ -1,13 +1,14 @@
 <div class="directory">
   <h1 class="title">Sources</h1>
-  <p>We check these sources twice a day. Each brief links to the original publisher.
-    <a href="{=site.data.root}about/">How we select stories</a></p>
+  <p>We check most sources for each edition. Both editions share
+    <a href="{=site.data.root}about/#daily-feeds">one daily refresh</a> for the newsletters marked “Daily”.
+    Each brief links to the original publisher. <a href="{=site.data.root}about/">How we select stories</a></p>
   {#for group in page.data.directory}
     <section>
       <h2>{=group.heading}</h2>
       <ul>
         {#for source in group.sources}
-          <li><a href="{=source.url}">{=source.label}{#include partials/icon name='external' /}</a><span>{=source.host}</span></li>
+          <li><a href="{=source.url}">{=source.label}{#include partials/icon name='external' /}</a><span>{=source.host}{#if source.daily} · Daily{/if}</span></li>
         {/for}
       </ul>
     </section>

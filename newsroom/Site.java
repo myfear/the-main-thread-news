@@ -91,8 +91,8 @@ final class Site {
         directory(sources.putArray("directory"), Feeds.sources());
         sectionPage(sources, "sources");
         var about = section("How a story makes the morning edition", "about/");
-        about.put("description", "Follow a brief through IBM Bob Shell, Markdown and Quarkus Roq to GitHub Pages,"
-                + " and see why two opposite headlines can pass the same checks.");
+        about.put("description", "How The Main Thread News chooses stories for Berlin and the US West Coast,"
+                + " when feeds update and what the Java checks can miss in an IBM Bob Shell draft.");
         sectionPage(about, "about");
         sectionPage(section("Page not found", "404.html").put("no-index-all", true), "missing");
 
@@ -230,7 +230,8 @@ final class Site {
                     String url = source.get("url").asText();
                     String host = URI.create(url).getHost().toLowerCase(Locale.ROOT);
                     String label = PUBLISHERS.getOrDefault(host, host.replaceFirst("^www\\.", ""));
-                    rows.addObject().put("host", host).put("url", url).put("label", source.path("publisher").asText(label));
+                    rows.addObject().put("host", host).put("url", url).put("label", source.path("publisher").asText(label))
+                            .put("daily", DailyFeeds.enabled(source));
                 }
             }
             if (!rows.isEmpty()) {

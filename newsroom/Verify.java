@@ -165,8 +165,22 @@ final class Verify {
 
         var about = html(root.resolve("about/index.html"));
         one(about, "main #review");
+        one(about, "main #daily-feeds");
+        one(about, "main #drafting");
+        one(about, "main #current-build");
         require(one(about, "main img.newsroom").attr("src").equals(base + "newsroom.svg"),
                 "Missing newsroom illustration");
+        var sources = html(root.resolve("sources/index.html"));
+        one(sources, "main a[href='" + base + "about/#daily-feeds']");
+        var daily = new HashSet<String>();
+        for (var entry : sources.select("main li")) {
+            if (one(entry, "span").text().endsWith(" · Daily")) daily.add(one(entry, "a").attr("href"));
+        }
+        var expectedDaily = new HashSet<String>();
+        for (var source : Feeds.sources()) {
+            if (DailyFeeds.enabled(source)) expectedDaily.add(source.get("url").asText());
+        }
+        require(daily.equals(expectedDaily), "Daily feed labels differ from the source directory");
         var front = html(root.resolve("index.html"));
         listing(front, stories, base, false, 6);
         listing(html(root.resolve("archive/index.html")), stories, base, true, Integer.MAX_VALUE);
@@ -192,6 +206,7 @@ final class Verify {
                     && story.get("title").equals(row.get("title")), "Wrong search record " + link);
             require(Site.credit(story).equals(credits.get(story.get("path").asText())), "Wrong search credit " + link);
             var page = html(root.resolve(relative(story) + "index.html"));
+            one(page, "main .credit a[href='" + base + "about/#review']");
             require(one(page, "link[rel=canonical]").attr("href").equals(link), "Wrong canonical URL " + link);
             require(one(page, "main h1").text().equals(story.get("title").asText())
                     && one(page, "main .dateline").attr("href").equals(base + "archive/#edition-" + story.get("edition").asText()),

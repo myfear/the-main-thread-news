@@ -1,105 +1,83 @@
-{#let original='https://github.com/myfear/the-main-thread-news/blob/72f789fcdff68e774551977b7e4d29477ea41bd0/'}
+{#let repo='https://github.com/myfear/the-main-thread-news/' source='https://github.com/myfear/the-main-thread-news/blob/353d76aa092c66127e8ba265be825a614ab231d3/'}
 <article class="prose">
     <h1 class="title">How a story makes the morning edition</h1>
-    <p>This walkthrough follows the first Berlin edition of December 16, 2026. The examples link to the Node.js code from that morning. Today, JBang runs the Java code that collects the stories and checks Bob’s drafts. If you have the current checkout, you can <a href="#current-build">build the paper from the same Markdown files</a>.</p>
+    <p>The Main Thread News is a twice-daily paper for developers. I follow Java, the JVM, Quarkus and LangChain4j, along with the tools and coding agents you might use on the same project. Each edition has room for up to five briefs.</p>
+    <p id="review">IBM Bob Shell chooses stories from a shortlist and drafts the headlines and paragraphs. An edition can go online without anyone reading the drafts first. Click the publisher’s name under a headline to check the original.</p>
+    <p>How much of a brief can I check with code? Take “Quarkus adds a new test mode” from the <a href="{=source}newsroom/EditorialTests.java#L159-L170">newsroom tests{#include partials/icon name='external' /}</a>. Change “adds” to “removes” and the editor’s checks accept the brief either way. Before you go looking for that test mode, both the article and the brief are test data. You can <a href="#evidence">try the change yourself</a> without calling Bob.</p>
+    <p>The <a href="{=repo}tree/72f789fcdff68e774551977b7e4d29477ea41bd0/editions/2026-12-16-berlin">first Berlin edition{#include partials/icon name='external' /}</a> went out on December 16, 2026. A Node.js program put it together. Today GitHub Actions runs the newsroom in Java 25 with JBang. I use the same five Markdown files from that morning to <a href="#current-build">rebuild that edition</a> with Quarkus Roq and Qute.</p>
 
-    <h2>The first Berlin edition</h2>
-    <p>In one of the <a href="{=original}tests/edition.test.mjs#L12-L15">tests for The Main Thread News{#include partials/icon name='external' /}</a> you’ll find a brief with the headline “Quarkus adds a new test mode”.</p>
-    <p>Change it to “Quarkus removes a test mode”. Leave the source article and the rest of the brief alone. All five tests in the file pass either way.</p>
-    <p>Before you go looking for that test mode, the article and the brief are both test data. The test checks that we can save an edition to disk. The same function that accepted either headline checked the briefs in the first edition.</p>
-    <p id="review">Once IBM Bob Shell has drafted the briefs, the morning edition can go out without anyone approving each story.</p>
-    <p>So how much of a morning edition can I check with code? And where does Quarkus come in if a Node.js program puts the edition together?</p>
-    <p>Have a look at what the original <a href="{=original}scripts/newsroom.mjs#L41-L61">morning job{#include partials/icon name='external' /}</a> leaves behind. Each brief gets a Markdown file in <code>editions/</code>. The build uses it to prepare a page for Quarkus Roq. In that version, Node.js reads the same file the next morning to find out what you’ve already seen.</p>
-
-    <p>Here’s the process today. The cutoff times and the limits on how many stories go to Bob come from that first version.</p>
     <img class="newsroom" src="{=site.data.root}newsroom.svg" width="520" height="414"
-      alt="GitHub Actions runs Java with JBang to rank feeds and Hacker News links. IBM Bob Shell drafts up to five briefs from at most 15 stories. Java checks the drafts against the original candidates and saves Markdown. Quarkus Roq renders the Qute layouts for GitHub Pages. Saved fingerprints feed the next ranking.">
+      alt="GitHub Actions runs Java with JBang to rank feeds and Hacker News links. IBM Bob Shell drafts up to five briefs from at most 15 stories. Java checks the drafts against the candidates and saves Markdown. Quarkus Roq renders the Qute layouts for GitHub Pages. The next run checks saved fingerprints for duplicates.">
 
     <h2>Two mornings and a late feed</h2>
-    <p>In the original workflow, GitHub Actions runs <code>node scripts/newsroom.mjs</code> with Node.js 24. The cutoff for the Berlin edition is 7:13 a.m. The Pacific edition closes at 7:17 a.m. in Los Angeles. If the runner starts ten minutes late, <a href="{=original}scripts/slots.mjs#L7-L29">slots.mjs{#include partials/icon name='external' /}</a> picks the most recent cutoff that’s already passed. An edition called <code>2026-03-07-berlin</code> therefore ends at 06:13 UTC, whenever the job actually starts that morning.</p>
+    <p>The two cutoffs are 7:13 a.m. in Berlin and 7:17 a.m. in Los Angeles, each in local time. If GitHub starts the job ten minutes late, <a href="{=source}newsroom/Plan.java">Plan.java{#include partials/icon name='external' /}</a> uses the scheduled cutoff. If the edition directory already exists, the job stops before it fetches a single story.</p>
     <p>Say a project publishes a release announcement at 7:10 in Berlin. At 7:13 the feed doesn’t have it. At 7:20 it does, with a publication time of 7:10. If the Pacific edition picked up only entries dated after the Berlin cutoff, it would miss the announcement, too.</p>
-    <p>So each run starts looking twelve hours before the previous cutoff. The <a href="{=original}scripts/collect.mjs#L95-L196">collector{#include partials/icon name='external' /}</a> reads the <a href="{=site.data.root}sources/">RSS and Atom feeds</a> with <code>fast-xml-parser</code> and queries the Hacker News (HN) search API by submission time. Both use the same interval. An item dated exactly at the start is out. One dated exactly at the cutoff is in.</p>
-    <p>That overlap brings back quite a few stories you’ve already read. Early in <code>run()</code>, two checks take care of two different kinds of repetition.</p>
-    <pre><code>if (existsSync(join(root, id)))
-  return console.log(id, &#39;already generated&#39;)
-const history = readStories(root).map(s =&gt; s.fingerprint)</code></pre>
-    <p>If there’s already a directory for this edition, a retry ends right there. For a new edition, <code>readStories()</code> parses the YAML at the top of each brief. Its fingerprint includes a hash of the URL after stripping tracking parameters and a separate hash based on the feed entry’s identifier. The publisher can change the headline and the next run will recognize the entry by its ID.</p>
+    <p>So for the feeds we read directly, the <a href="{=source}newsroom/Newsroom.java">collector{#include partials/icon name='external' /}</a> starts looking twelve hours before the previous cutoff. Hacker News uses the same window. When you see “On Hacker News” next to a date, that’s when somebody submitted the link. The article itself can be considerably older.</p>
+
+    <h2 id="daily-feeds">Why a newsletter can turn up a day later</h2>
+    <p>Suppose the author of <em>Artificial Code</em> publishes at 6 a.m. in Berlin. That’s more than an hour before the Berlin cutoff, but the post can miss both editions that day.</p>
+    <p>Look for “Daily” on the <a href="{=site.data.root}sources/">Sources page</a>. A <a href="{=source}.github/workflows/daily-feeds.yml">separate job{#include partials/icon name='external' /}</a> is scheduled for 5:15 a.m. Berlin time. It asks <a href="https://rss2json.com/">rss2json{#include partials/icon name='external' /}</a> for one Atom feed per marked publication and saves an encrypted copy. If the job finishes before 6 a.m., the new post won’t be in that copy. The Pacific edition reads the same one.</p>
+    <p>Why go through another service? The feeds for Engineering With Java, Artificial Code, Code for Humans and Machines, and Wondering About AI returned HTML challenge pages with HTTP 403 on a GitHub runner. A <a href="{=source}newsroom/CompareFeeds.java">comparison with curl{#include partials/icon name='external' /}</a> gave the same result for both clients. On the <a href="{=repo}actions/runs/49810222567">Azure runner{#include partials/icon name='external' /}</a> neither could read those four feeds. On the <a href="{=repo}actions/runs/49809959354">AWS runner{#include partials/icon name='external' /}</a> both could. Both read JVM Weekly in either run.</p>
+    <p>Our free rss2json account refreshes its own copy once a day, too. To allow for both delays, the <a href="{=source}newsroom/DailyFeeds.java">Java code{#include partials/icon name='external' /}</a> looks back 50 hours for these posts and keeps the publisher’s original date and link. If our saved copy is missing or more than 26 hours old, the newsroom reports the gap and puts the edition together from the other sources.</p>
 
     <h2>How many stories is one release?</h2>
-    <p>That ID won’t help when a newsletter picks up the release. Take the first two entries in the <a href="{=original}tests/rank.test.mjs#L99-L109">test with four Quarkus headlines{#include partials/icon name='external' /}</a>. “Quarkus 3.40.1 released with performance improvements” comes from a project feed. “Java roundup – Quarkus 3.40.1 now available” comes from Substack and points to a different URL.</p>
-    <p>Both headlines announce a release, so the program builds the same key for each, <code>quarkus:3.40.1</code>. If the dates are no more than seven days apart, it keeps the project feed’s entry. “Migrating services to Quarkus 3.40.1” mentions the same version without announcing it. The guide gets through, as does the announcement for 3.40.2. That leaves three stories.</p>
-    <p>The <a href="{=original}config/topics.yml">topic rules{#include partials/icon name='external' /}</a> give Java, the JVM, Quarkus and LangChain4j priority. They also pick up coding agents, MCP and agent skills across programming languages. “Skills” on its own could just as easily turn up in a job description, so the program looks for context like “Codex” in the headline or the first 650 characters of text.</p>
-    <p>A Quarkus match in the headline contributes five points. Move the only mention into the opening paragraph and it contributes 3.25. The <a href="{=original}scripts/rank.mjs#L111-L119">scoring function{#include partials/icon name='external' /}</a> applies the publisher’s weight and adds a freshness bonus that halves every 36 hours. Even a very popular Hacker News submission gets at most one extra point.</p>
-    <p>If you look at <a href="{=original}scripts/newsroom.mjs#L19-L24">shortlist(){#include partials/icon name='external' /}</a>, you’ll see two calls to <code>rank()</code>. A Hacker News submission starts out with a title and a link. Fetching every page just to find out whether it mentions Java would be a fairly expensive way of reading Hacker News.</p>
-    <p>The first pass gets us down to at most 15 candidates. The program fetches missing text in batches of four. Cheerio strips navigation, scripts and even <code>pre</code> elements from the HTML. If the only mention of a configuration property is in a code block like the one above, Bob may never see it. The second pass ranks the surviving entries with their text, after dropping detected paywalls, incomplete previews and anything shorter than 650 characters.</p>
+    <p>With that much overlap, we’re going to see the same article again. Each saved brief has a fingerprint. It includes a hash of the URL after stripping tracking parameters and, for feed entries, a hash based on the entry ID. That takes care of a publisher changing a headline.</p>
+    <p>A newsletter can cover the same release at a different URL. Take the first two entries in the <a href="{=source}newsroom/EditorialTests.java#L136-L141">test with four Quarkus headlines{#include partials/icon name='external' /}</a>. “Quarkus 3.40.1 released with performance improvements” comes from the project feed. “Java roundup – Quarkus 3.40.1 now available” comes from Substack.</p>
+    <p>Both announce a release, so Java derives the same key for each, <code>quarkus:3.40.1</code>. If the dates are no more than seven days apart, the project feed wins. “Migrating services to Quarkus 3.40.1” mentions the same version without announcing it. The guide gets through, as does the announcement for 3.40.2. That leaves three stories.</p>
+    <p>The <a href="{=source}config/topics.yml">topic rules{#include partials/icon name='external' /}</a> give a Quarkus match in a headline five points. Move the only mention into the first 650 characters of the article and it contributes 3.25. The <a href="{=source}newsroom/Ranking.java">ranking code{#include partials/icon name='external' /}</a> also considers the publisher’s weight and adds a freshness bonus that halves every 36 hours. A Hacker News submission gets at most one extra point for its popularity.</p>
+    <p>A Hacker News submission starts out with a title and a link. Fetching every page just to find out whether it mentions Java would be a fairly expensive way of reading Hacker News. So the first pass narrows the list to 15 candidates at most. Four workers can fetch missing text in parallel. The second pass drops detected paywalls, incomplete previews and anything shorter than 650 characters, then ranks the stories again.</p>
 
     <h2 id="drafting">What IBM Bob Shell gets to see</h2>
-    <p>With an empty shortlist the program skips Bob altogether. Otherwise <a href="{=original}scripts/bob.mjs#L30-L45">bob.mjs{#include partials/icon name='external' /}</a> starts one IBM Bob Shell process for the entire shortlist. Here’s how it builds the input for that call, with the lines wrapped to fit.</p>
-    <pre><code>const input = instructions +
-  JSON.stringify(items.map(({
-    url, title, text, publisher,
-    kind, published
-  }) =&gt; ({
-    id: sourceId({ url }),
-    title, publisher,
-    kind, published,
-    evidence: text.slice(0, 5500)
-  })))</code></pre>
-    <p>Notice where <code>url</code> disappears. The test uses <code>https://example.org/update</code>. Take the first ten hexadecimal digits of its SHA-256 hash and put <code>s-</code> in front. You get <code>s-b4c47e8c6f</code>. That’s the value Bob has to send back.</p>
-    <p>Add <code>?utm_source=news</code> to the URL and the ID changes to <code>s-56ef07dc35</code>. The URL fingerprint in the Markdown is <code>tMR-jG8qEQCeGJaU</code> in both cases. I can use the ID to look up exactly which candidate Bob chose on this run and the fingerprint to recognize the article again tomorrow.</p>
-    <p>The original workflow pins IBM Bob Shell to 2.1.0. Node starts <code>bob run</code> with <code>spawnSync()</code> and passes the prompt and candidates on standard input. It sets both the working directory and <code>HOME</code> to a temporary directory, disables tools, subagents and MCP, and sets a four-minute timeout. If the author explains a limitation after the first 5,500 characters, Bob can’t go back and look it up.</p>
-    <p>The <a href="{=original}prompts/bob-news-editor.md">editorial prompt{#include partials/icon name='external' /}</a> asks Bob to choose up to five stories, including at most two found through Hacker News. Each brief should tell you what changed and where it affects your code. If an API is in preview, say so. If somebody measured a speedup, tell me who ran the benchmark.</p>
-    <p>There are two JSON documents to parse. The first is Bob Shell’s report on the run. The program checks for success, zero tool calls and a reported cost of at most one Bobcoin. Inside <code>last_message</code> is the second document with the <code>briefs</code> array. Each entry has exactly four fields, <code>id</code>, <code>title</code>, <code>body</code> and <code>proof</code>. The body is one English paragraph of 45 to 80 words.</p>
-    <p>Try adding a fifth field called <code>url</code>. Even if you supply the correct URL, <code>select()</code> throws <code>Bad brief schema</code>. It already has the original candidates in memory. It looks up the ID and gets the link, publisher, date and tags from there. When you see “On Hacker News” next to a date, that’s when somebody submitted the link. The article itself can be considerably older.</p>
+    <p>An empty shortlist ends the run. Otherwise <a href="{=source}newsroom/Editorial.java#L45-L65">Editorial.java{#include partials/icon name='external' /}</a> prepares one call to IBM Bob Shell for the whole list. Bob gets the title, publisher, source type, date and up to 5,500 characters of cleaned text per story. The HTML cleanup removes code blocks in <code>&lt;pre&gt;</code> elements. If a configuration property appears only in a code sample, Bob may never see it.</p>
+    <p>Where’s the link? For <code>https://example.org/update</code> the prompt contains the ID <code>s-b4c47e8c6f</code>. Add <code>?utm_source=news</code> and the ID changes to <code>s-56ef07dc35</code>. The URL fingerprint in the Markdown is <code>tMR-jG8qEQCeGJaU</code> in both cases. I can use the ID to look up exactly which candidate Bob chose on this run and the fingerprint to recognize the article again tomorrow.</p>
+    <p>The <a href="{=source}prompts/bob-news-editor.md">editorial prompt{#include partials/icon name='external' /}</a> asks Bob to choose up to five stories, including at most two found through Hacker News. Each brief should tell you what changed and where it affects your code. If an API is in preview, say so. If somebody measured a speedup, tell me who ran the benchmark.</p>
+    <p>Java starts Bob in a temporary directory with tools, subagents and MCP disabled. It allows four minutes and checks the result for zero tool calls and a cost of at most one Bobcoin. Bob returns four fields per brief, <code>id</code>, <code>title</code>, <code>body</code> and <code>proof</code>. The body is one paragraph of 45 to 80 words. Add a fifth field called <code>url</code> and the check fails. Java supplies the link, publisher, date and tags from the selected candidate.</p>
 
-    <h2>Why “adds” and “removes” both pass</h2>
-    <p>In our fictitious Quarkus announcement the sentence “Published evidence describes Quarkus test runner configuration terminal output” appears 22 times. That’s the entire article.</p>
-    <p>The prompt asks for six to ten consecutive words that support the claim. The test puts the first seven in <code>proof</code>. Look at what the <a href="{=original}scripts/validate.mjs#L43-L52">validator{#include partials/icon name='external' /}</a> actually checks.</p>
-    <pre><code>const source = normalize(item.text.slice(0, 5500))
-if (typeof proof !== &#39;string&#39; ||
-    proof.length &gt; 220 ||
-    tokens(proof).length &lt; 5 ||
-    !source.includes(normalize(proof)))
-  throw Error(&#39;Missing matching evidence&#39;)</code></pre>
-    <p>Five tokens are enough to pass this check. <code>normalize()</code> lowercases the text and separates runs of letters and digits with spaces. The same seven words occur in the same order, so <code>includes()</code> returns true. The headline hasn’t entered into it.</p>
-    <p>The next check requires the headline and body together to share at least four distinct words of five or more characters with the source. We have five. “Quarkus”, “runner”, “configuration”, “terminal” and “output” all match whether the headline says “adds” or “removes”.</p>
-    <p>You can try this without calling Bob. Check out commit <code>72f789f</code> first. With Node.js 24 or newer and the <a href="{=original}README.md#run-locally">project dependencies installed{#include partials/icon name='external' /}</a>, change “Quarkus adds a new test mode” to “Quarkus removes a test mode” in <code>tests/edition.test.mjs</code>. Run <code>node --test tests/edition.test.mjs</code> from the project directory.</p>
-    <p>Now put “Quarkus adds a new test mode” in <code>proof</code> and run it again. You’ll get <code>Missing matching evidence</code>. The validator can tell you whether the passage occurs in the article. It can’t tell you whether it supports the headline.</p>
+    <h2 id="evidence">Why “adds” and “removes” both pass</h2>
+    <p>In our fictitious Quarkus announcement the sentence “Published evidence describes Quarkus test runner configuration terminal output” appears 22 times. That’s the entire article. The test puts the first seven words in <code>proof</code>.</p>
+    <p>Open <a href="{=source}newsroom/EditorialTests.java#L205-L212">EditorialTests.java{#include partials/icon name='external' /}</a> in your checkout. In <code>selection()</code>, just below <code>var brief = brief(item);</code>, add these lines.</p>
+    <pre><code>var opposite = brief.deepCopy()
+        .put("title", "Quarkus removes a test mode");
+Editorial.select(edition(opposite), List.of(item));</code></pre>
+    <p>From the project directory, run the checks with JDK 25 and JBang.</p>
+    <pre><code>jbang newsroom/Checks.java</code></pre>
+    <p>The checks pass. Now insert this line immediately before the call to <code>Editorial.select()</code> and run them again.</p>
+    <pre><code>opposite.put("proof", "Quarkus removes a test mode");</code></pre>
+    <p>This time you get <code>Missing matching evidence</code>. The prompt asks for six to ten consecutive words. <a href="{=source}newsroom/Editorial.java#L204-L220">verifyEvidence(){#include partials/icon name='external' /}</a> accepts as few as five, but it has to find them in that order in the source text. Our new passage doesn’t occur there.</p>
+    <p>With the original proof, the next check counts distinct words of at least five characters that the draft shares with the source. It needs four. We have “Quarkus”, “runner”, “configuration”, “terminal” and “output” with either headline. The code can check that the passage exists. It can’t tell you whether it supports the claim.</p>
 
     <h2>Saving the whole edition</h2>
-    <p>One failed check stops the whole edition. That includes an unknown source ID, a Markdown link in the body or 14 consecutive words copied from the source into the paragraph. An empty selection is fine. The last edition stays on the front page.</p>
-    <p>Once the briefs pass, the program can add one related article from The Main Thread. My own articles never compete for one of the five places. The proof has served its purpose. What comes back from <code>select()</code> for each brief is <code>{item, title, body}</code>.</p>
-    <p>Suppose the first file saves just fine and the second one fails. Remember the directory check at the start of the run? If the first file went straight into the edition directory, a retry would skip the whole edition.</p>
-    <p>That’s why <a href="{=original}scripts/newsroom.mjs#L26-L39">saveEdition(){#include partials/icon name='external' /}</a> writes into a temporary directory under <code>editions/</code>. Only after the last file has been written does <code>renameSync(staging, join(root, id))</code> give the directory its final name. The test deliberately gives the second brief an invalid URL and checks that the directory is empty after cleanup.</p>
-    <p>With the original headline the file is called <code>2026-03-07-berlin/1-quarkus-adds-a-new-test-mode.md</code> under the test’s temporary directory. The first few lines of its YAML header show where the link and the date came from.</p>
+    <p>Remove the lines you added to the test. In production, a single failed check stops the whole edition. That includes an unknown ID, a link in the body or 14 consecutive words copied from the article into the paragraph. If Bob chooses no stories, the last edition stays on the front page.</p>
+    <p>Once the briefs pass, the program can add one related article from The Main Thread. My own articles never compete for one of the five places. The proof and Bob’s candidate ID stay out of the published Markdown.</p>
+    <p>Suppose the first file saves just fine and the second one fails. Remember the directory check at the start of the run? If the first file went straight into the edition directory, a retry would skip the whole edition. So <a href="{=source}newsroom/Editorial.java#L282-L314">Editorial.save(){#include partials/icon name='external' /}</a> writes all the briefs into a temporary directory under <code>editions/</code> and moves it into place in one atomic operation.</p>
+    <p>With the original headline, the <a href="{=source}newsroom/EditorialTests.java#L234-L255">save test{#include partials/icon name='external' /}</a> writes <code>1-quarkus-adds-a-new-test-mode.md</code> in a temporary edition directory. Here’s the start of the file.</p>
     <pre><code>---
-title: Quarkus adds a new test mode
-edition: 2026-03-07-berlin
-publisher: Java &amp; Co
-published: 2026-03-07T04:30:00Z
-url: https://example.org/update
-kind: feed</code></pre>
-    <p>The tags and fingerprint follow, then the paragraph. The source date is 04:30 UTC. RSS uses the edition’s 06:13 UTC cutoff. You can see both dates in the same story without either clock being wrong.</p>
+title: "Quarkus adds a new test mode"
+edition: "2026-03-07-berlin"
+publisher: "Java &amp; Co"
+published: "2026-03-07T04:30:00Z"
+url: "https://example.org/update"
+kind: "feed"</code></pre>
+    <p>The tags and fingerprint follow, then the paragraph. The source date is 04:30 UTC. Our RSS feed uses the edition’s 06:13 UTC cutoff. You can see both dates in the same story without either clock being wrong.</p>
 
-    <h2 id="current-build">Where Quarkus comes in today</h2>
-    <p>Once I have the Markdown, I can build the paper as often as I like without calling Bob. In the first edition, <a href="{=original}scripts/site.mjs#L64-L70">site.mjs{#include partials/icon name='external' /}</a> wrote a second Markdown file under <code>content/briefs/</code>. The YAML at the top contained most of the HTML for the page. You had to read the JavaScript to find out where the publisher’s name appeared.</p>
-    <p>Try it with the <a href="https://github.com/myfear/the-main-thread-news">current checkout{#include partials/icon name='external' /}</a>, JDK 25 and JBang.</p>
+    <h2 id="current-build">Where Quarkus comes in</h2>
+    <p>Once I have the Markdown, I can build the paper as often as I like without fetching feeds or calling Bob. Try it with the <a href="{=repo}">current checkout{#include partials/icon name='external' /}</a>, JDK 25 and JBang.</p>
     <pre><code>jbang newsroom/Newsroom.java prepare
 ./mvnw verify
 jbang newsroom/Newsroom.java verify</code></pre>
-    <p>Now open one of the files in <code>content/briefs/</code>. You’ll find the publisher’s name and the link to the original under <code>story</code>. Here’s where the <a href="https://github.com/myfear/the-main-thread-news/blob/main/templates/layouts/brief.html">Qute layout for a brief{#include partials/icon name='external' /}</a> puts the byline.</p>
+    <p>Open one of the files in <code>content/briefs/</code>. You’ll find the publisher’s name and the link to the original under <code>story</code>. Here’s where the <a href="{=source}templates/layouts/brief.html">Qute layout for a brief{#include partials/icon name='external' /}</a> puts the byline.</p>
     <pre><code>&lt;h1&gt;&#123;=page.title}&lt;/h1&gt;
 &#123;#include partials/byline story=story /}
 &lt;div class="body"&gt;&#123;#insert /}&lt;/div&gt;</code></pre>
-    <p>Qute escapes the ampersand in <code>Java &amp; Co</code> when it renders the byline. Roq renders the Markdown where you see <code>&#123;#insert /}</code>, turning a word in backticks into a <code>&lt;code&gt;</code> element.</p>
+    <p>Qute escapes the ampersand in a name like <code>Java &amp; Co</code> when it renders the byline. Quarkus Roq renders the Markdown where you see <code>&#123;#insert /}</code>, turning a word in backticks into a <code>&lt;code&gt;</code> element.</p>
     <p>Open <code>target/roq/index.html</code> to inspect the generated markup, or look in <code>target/roq/briefs/</code> for the individual pages. The example from the test lives in a temporary directory and won’t turn up in your paper.</p>
-    <p>The last command compares each rendered paragraph with its saved text after removing the backticks. It also checks local links, search, the sitemap and RSS. The <a href="https://github.com/myfear/the-main-thread-news/blob/main/.github/workflows/newsroom.yml">morning workflow{#include partials/icon name='external' /}</a> then commits the Markdown under <code>editions/</code> and uploads only <code>target/roq/</code> to GitHub Pages. When you open a brief, your browser gets a static HTML file.</p>
+    <p>The last command compares each rendered paragraph with its saved text after removing the backticks. It also checks local links, search, the sitemap and RSS. The <a href="{=source}.github/workflows/newsroom.yml">morning workflow{#include partials/icon name='external' /}</a> commits the new Markdown and uploads only <code>target/roq/</code> to GitHub Pages. When you open a brief, your browser gets a static HTML file.</p>
 
     <h2>What if I have to correct the headline?</h2>
-    <p>For our test story, <a href="https://github.com/myfear/the-main-thread-news/blob/main/newsroom/Stories.java">Stories.read(){#include partials/icon name='external' /}</a> drops the leading <code>1-</code> and the <code>.md</code> extension from the filename and puts the edition ID in front.</p>
+    <p>For our test story, <a href="{=source}newsroom/Stories.java">Stories.read(){#include partials/icon name='external' /}</a> drops the leading <code>1-</code> and the <code>.md</code> extension from the filename and puts the edition ID in front.</p>
     <pre><code>/briefs/2026-03-07-berlin-quarkus-adds-a-new-test-mode/</code></pre>
-    <p>I can correct the title and paragraph in the Markdown, keep the filename and commit the change to <code>main</code>. Then I can select <strong>Rebuild existing editions only</strong> in GitHub Actions. Bob never gets called. The old URL takes you to the correction, and the RSS item keeps the same identifier.</p>
-    <p>You can follow the <a href="{=site.data.root}rss.xml">news by RSS</a> or <a href="https://www.the-main-thread.com/subscribe">subscribe to The Main Thread{#include partials/icon name='external' /}</a> for the longer articles.</p>
+    <p>I can correct the title and paragraph in the Markdown, keep the filename and commit the change to <code>main</code>. Then I can select <strong>Rebuild existing editions only</strong> in GitHub Actions. The old URL takes you to the correction, and the RSS item keeps the same identifier.</p>
     <p>If I’m about to change the Quarkus version in my <code>pom.xml</code>, I’d like to know whether I can try a new test mode or have to fix a build that depends on the old one. That’s the difference between “adds” and “removes”. Click the publisher’s name on the brief and you can check it in the original.</p>
+    <p>You can follow the <a href="{=site.data.root}rss.xml">news by RSS</a> or <a href="https://www.the-main-thread.com/subscribe">subscribe to The Main Thread{#include partials/icon name='external' /}</a> for the longer articles.</p>
 </article>
 {/let}
