@@ -5,6 +5,7 @@ import java.net.URI;
 import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CountDownLatch;
@@ -136,6 +137,9 @@ final class FeedTests {
     }
 
     private static void daily() throws Exception {
+        var day = LocalDate.parse("2026-12-10");
+        DailyFeeds.checkDay(day, END.minusSeconds(1));
+        reject(() -> DailyFeeds.checkDay(day, END));
         var source = Feeds.sources(Newsroom.YAML.readTree(
                 "substack: [{url: https://letters.substack.com, rss2json: true}]")).getFirst();
         check(DailyFeeds.enabled(source), "Daily feed opt-in");

@@ -23,8 +23,13 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           day=$(date -u +%F)
+          cached=$(gh api "repos/$GITHUB_REPOSITORY/actions/caches?key=news-daily-v1-$day&ref=refs/heads/main" --jq '.total_count')
+          if [[ "$cached" != 0 ]]; then
+            echo "Today's snapshot already exists. No provider requests." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
           first=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/daily-feeds.yml/runs?branch=main&created=$day&per_page=100" \
-            --jq '.workflow_runs | min_by(.run_number) | .id')
+            --jq '.workflow_runs | map(select(.conclusion != "skipped" or .run_attempt > 1)) | min_by(.run_number) | .id')
           if [[ -z "$first" || "$first" == null ]]; then
             echo '::error::Cannot confirm the daily refresh history.'
             exit 1

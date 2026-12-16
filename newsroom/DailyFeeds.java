@@ -61,7 +61,7 @@ final class DailyFeeds {
 
     private static byte[] cacheKey() {
         String secret = required("NEWS_FEED_CACHE_KEY").strip();
-        if (!secret.matches("[0-9a-f]{64}")) throw new IllegalStateException("Invalid snapshot key");
+        if (!secret.matches("[0-9a-fA-F]{64}")) throw new IllegalStateException("Invalid snapshot key");
         return HexFormat.of().parseHex(secret);
     }
 
@@ -113,9 +113,14 @@ final class DailyFeeds {
         return feed;
     }
 
+    static void checkDay(LocalDate day, Instant now) {
+        if (!LocalDate.ofInstant(now, ZoneOffset.UTC).equals(day)) {
+            throw new IllegalArgumentException("The reserved UTC day has ended");
+        }
+    }
+
     static void refresh() throws Exception {
-        String day = required("FEED_DAY");
-        if (!LocalDate.now(ZoneOffset.UTC).toString().equals(day)) throw new IllegalStateException("Wrong UTC day");
+        LocalDate day = LocalDate.parse(required("FEED_DAY"));
         var sources = Feeds.sources().stream().filter(DailyFeeds::enabled).toList();
         if (sources.isEmpty() || sources.size() > 20) throw new IllegalStateException("Expected 1–20 daily feeds");
         String apiKey = required("RSS2JSON_API_KEY");
@@ -124,6 +129,7 @@ final class DailyFeeds {
         var snapshot = Newsroom.JSON.createObjectNode().put("fetched", now.toString());
         var feeds = snapshot.putObject("feeds");
         for (var source : sources) {
+            checkDay(day, Instant.now());
             String url = source.get("url").asText();
             String host = URI.create(url).getHost();
             String result;
