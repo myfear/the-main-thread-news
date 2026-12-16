@@ -1,0 +1,67 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 520 414" width="520" height="414"
+     role="img" aria-label="GitHub Actions runs Node.js to collect and rank feeds and Hacker News links. IBM Bob Shell drafts briefs. Node.js checks the drafts against the selected sources and saves Markdown. Quarkus Roq builds the site for GitHub Pages. Saved fingerprints inform the next run.">
+  <defs>
+    <marker id="arrow" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="10" refX="9" refY="5" orient="auto">
+      <path d="M0 0 10 5 0 10 2 5Z" fill="#b12c1e"/>
+    </marker>
+    <style>
+      text { font-family: "Helvetica Neue", Arial, sans-serif; text-anchor: middle; fill: #1b2122; font-weight: 600; font-size: 19px }
+      .links { fill: none; stroke: #b12c1e; stroke-width: 1.8; marker-end: url(#arrow) }
+      .labels text { font-size: 16px; font-weight: 500; fill: #80271f }
+      .icons { fill: none; stroke: #b12c1e; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round }
+      .file { font: 18px ui-monospace, Menlo, monospace }
+      .process { fill: #fcfbf7 }
+      @media (max-width: 420px) { .labels text { font-size: 18px } }
+    </style>
+  </defs>
+  <path fill="#fcfbf7" d="M0 0H520V414H0Z"/>
+  <g class="links">
+    <path d="M58 48v65"/>
+    <path d="M421 48v25q0 11-11 11H157q-11 0-11 11v18"/>
+    <path d="M196 146H324"/>
+    <path d="M466 174v65"/>
+    <path d="M168 176 351 239"/>
+    <path d="M324 272H196"/>
+    <path d="M55 242v-65" stroke-dasharray="5 4"/>
+    <path d="M98 301v62"/>
+    <path d="M196 386H324"/>
+  </g>
+  <g class="labels">
+    <text x="96" y="74">Node.js</text>
+    <text x="260" y="136">≤ 15 stories</text>
+    <text x="410" y="211">0–5 briefs</text>
+    <text x="260" y="201" transform="rotate(19 260 207)">Candidates</text>
+    <text x="260" y="262">Markdown</text>
+    <text x="114" y="214">Fingerprints</text>
+    <text x="145" y="337">site.mjs</text>
+    <text x="260" y="376">Checked site</text>
+  </g>
+  <g fill="#fff" stroke="#1b2122" stroke-width="1.5">
+    <rect x="1" y="3" width="194" height="44" rx="22"/>
+    <rect x="325" y="3" width="194" height="44" rx="22"/>
+    <rect x="1" y="117" width="194" height="57" rx="4" fill="#1b2122"/>
+    <rect x="325" y="117" width="194" height="57" rx="4"/>
+    <path d="M1 243h174l20 20v38H1ZM175 243v20h20" fill="#f3efe5"/>
+    <rect x="325" y="243" width="194" height="58" rx="4" fill="#1b2122"/>
+    <rect x="1" y="366" width="194" height="45" rx="4"/>
+    <rect x="325" y="366" width="194" height="45" rx="22"/>
+  </g>
+  <g class="icons">
+    <circle cx="23" cy="25" r="9"/><path d="M23 20v5l4 2"/>
+    <path d="M344 18a15 15 0 0 1 15 15m-15-9a9 9 0 0 1 9 9"/><circle cx="345" cy="32" r="1" fill="#b12c1e"/>
+    <path d="M17 139h18m-18 7h13m-13 7h8" stroke="#fcfbf7"/>
+    <path d="m344 139 6 6-6 6m9 0h8"/>
+    <path d="M22 265h18m-18 7h18m-18 7h12"/>
+    <path d="m342 272 6 6 12-13" stroke="#fcfbf7"/>
+    <path d="m24 380 10 6-10 6-10-6zM14 392l10 6 10-6"/>
+    <rect x="342" y="380" width="19" height="16" rx="2"/><path d="M342 385h19"/>
+  </g>
+  <text x="112" y="32">GitHub Actions</text>
+  <text x="435" y="32">Feeds + HN</text>
+  <text x="112" y="152" class="process">Collect &amp; rank</text>
+  <text x="437" y="152">IBM Bob Shell</text>
+  <text x="109" y="278" class="file">editions/</text>
+  <text x="438" y="279" class="process">Validate JSON</text>
+  <text x="111" y="395">Quarkus Roq</text>
+  <text x="437" y="395">GitHub Pages</text>
+</svg>

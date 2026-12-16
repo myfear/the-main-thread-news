@@ -117,7 +117,7 @@ time { font-variant-numeric: tabular-nums }
   font-size: .965rem;
   font-weight: 640;
 }
-.topics a { padding-block: 1.05rem .95rem; position: relative }
+.topics a { padding-block: 1.05rem .95rem; position: relative; min-width: 2.75rem; text-align: center }
 .topics [aria-current]::after {
   content: "";
   position: absolute;
@@ -130,7 +130,43 @@ main { min-height: 36vh }
 
 /* An issue can contain one to five briefs. The lead expands into a spread
    when a row has only one story. Following rows use equal columns. */
-.edition { margin-block: 2rem 3.5rem }
+.edition { margin-block: 1.5rem 3rem }
+.edition-head, .edition-tools { display: flex; align-items: center }
+.edition-head { gap: 1.25rem }
+.edition-head h2 { flex: 1 }
+.edition-tools { font: 520 .855rem/1.4 var(--sans); color: var(--muted) }
+.edition-tools > a { display: inline-flex; align-items: center; min-height: 2.75rem; text-decoration: underline }
+.headlines { display: none }
+summary {
+  display: flex;
+  align-items: center;
+  gap: .6rem;
+  width: fit-content;
+  min-height: 2.75rem;
+  cursor: pointer;
+  color: var(--accent);
+  font: 650 .9rem/1.4 var(--sans);
+}
+summary::-webkit-details-marker { display: none }
+summary::after {
+  content: "";
+  width: .43em;
+  height: .43em;
+  border: solid currentColor;
+  border-width: 0 2px 2px 0;
+  transform: translateY(-.1em) rotate(45deg);
+}
+details[open] summary::after { transform: translateY(.1em) rotate(225deg) }
+.headlines ul { border-block: 1px solid var(--rule) }
+.headlines li a {
+  display: block;
+  min-height: 2.75rem;
+  padding-block: .72rem;
+  font: 570 1.15rem/1.25 var(--serif);
+  color: var(--ink);
+  text-wrap: pretty;
+}
+.headlines li a:hover, summary:hover { text-decoration: underline }
 .dateline {
   display: flex;
   gap: .65rem 1rem;
@@ -155,7 +191,7 @@ main { min-height: 36vh }
 .sunrise { color: var(--accent); width: 1.6rem; height: 1.6rem; stroke-width: 1.6 }
 .row {
   display: grid;
-  padding-block: var(--space);
+  padding-block: calc(var(--space) * .75);
   grid-template-columns: repeat(var(--columns, 1), minmax(0, 1fr));
   gap: calc(var(--gutter) * 2);
 }
@@ -163,7 +199,7 @@ main { min-height: 36vh }
 .cols-2 { --columns: 2 }
 .cols-3 { --columns: 3 }
 .lead.cols-2 { grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr) }
-.row article { position: relative }
+.row article { position: relative; scroll-margin-block-start: 1.25rem }
 .row article + article::before {
   content: "";
   position: absolute;
@@ -172,18 +208,20 @@ main { min-height: 36vh }
   bottom: 0;
   border-left: 1px solid var(--rule);
 }
-.row h3 { margin-bottom: .48em; font-size: clamp(1.75rem, 2.45vw, 2.3rem) }
+.row h3 { font-size: clamp(1.75rem, 2.45vw, 2.3rem) }
 .row p { font-size: 1.18rem; line-height: 1.46 }
 .cols-1 article {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-rows: auto auto 1fr;
+  align-items: start;
   align-content: start;
   gap: 0 calc(var(--gutter) * 1.3);
 }
-.cols-1 article p { grid-column: 2; grid-row: 1 / span 2 }
+.cols-1 article p { grid-column: 2; grid-row: 1 / span 3 }
 .cols-1 h3 { font-size: clamp(2rem, 3.2vw, 2.75rem); margin: 0 }
 .lead article:first-child h3, .detail h1 {
-  font-size: clamp(2.65rem, 4.55vw, 3.9rem);
+  font-size: clamp(2.65rem, 4.55vw, 3.65rem);
   line-height: 1.04;
   letter-spacing: -.017em;
 }
@@ -191,23 +229,27 @@ main { min-height: 36vh }
 @media (min-width: 48.01rem) {
   .lead article:first-child h3.long { font-size: clamp(2.35rem, 3.8vw, 3.25rem) }
 }
-.byline {
+.byline, .tags {
   display: flex;
   flex-wrap: wrap;
-  gap: .5rem 1.25rem;
-  align-items: baseline;
+  gap: 0 1rem;
+  align-items: center;
   color: var(--muted);
-  margin-top: 1.18rem;
-  font: 480 .81rem/1.5 var(--sans);
+  font: 480 .875rem/1.45 var(--sans);
 }
-.source, .tags { display: inline-flex; gap: .25rem .75rem; flex-wrap: wrap }
-.source a { color: var(--ink); font-weight: 660 }
-.source a:hover { color: var(--accent) }
-.tags a { color: var(--accent); font-weight: 600 }
+.byline { margin-block: .35rem .65rem }
+.byline a, .tags a {
+  display: inline-block;
+  min-height: 2.75rem;
+  padding-block: .75rem;
+}
+.source a { color: var(--accent); font-weight: 650; text-decoration: underline; text-decoration-thickness: 1px }
+.source a:hover { text-decoration-thickness: 2px }
+.tags { margin-top: .5rem; gap: 0 .85rem }
+.tags a { min-width: 2.75rem; color: var(--accent); font-weight: 600 }
 .tags a:hover { text-decoration: underline }
 .related { padding-block: 1rem; line-height: 1.55; font-size: .94rem }
 .related strong { margin-right: .75rem }
-.edition + .edition { padding-top: 1.5rem; border-top: 1px solid var(--ink) }
 .end-link { display: block; width: fit-content; margin: 1rem auto; font-weight: 640; padding-block: 1rem }
 .end-link svg { margin-left: .5em }
 
@@ -221,30 +263,49 @@ main { min-height: 36vh }
   scroll-margin-block: 1rem;
 }
 .listing .dateline { flex-direction: column; align-items: start; gap: .35rem }
-.listing li, .directory li, #results li {
+.listing li, .directory li, #search-panel li {
   display: flex;
   align-items: baseline;
   justify-content: space-between;
   gap: .25rem 1.25rem;
-  font: 550 1.48rem/1.25 var(--serif);
+  font: 550 1.48rem/1.3 var(--serif);
   letter-spacing: -.015em;
   padding-block: 1rem;
 }
 .listing li:first-child { padding-top: 0 }
+.listing li a, #search-panel li a { text-wrap: pretty }
 li + li { border-top: 1px solid var(--rule) }
 li span, .credit { font: 480 .875rem/1.45 var(--sans); letter-spacing: 0; color: var(--muted) }
-.listing li span { flex: 0 0 10rem; text-align: right }
+.listing li span { flex: 0 0 clamp(8.5rem, 13vw, 11rem); text-align: right }
 .prose, .directory, .detail, #search-panel { max-width: 46rem; margin: 3.5rem auto }
 .prose h2, .directory h2 { margin: 2rem 0 .6rem }
 .prose p + p { margin-top: 1rem }
+.prose .newsroom {
+  display: block;
+  width: min(100%, 38rem);
+  height: auto;
+  margin: 2rem auto 2.5rem;
+}
+.prose pre {
+  margin: 1.25rem 0;
+  padding: 1rem clamp(.75rem, 3vw, 1.25rem);
+  border-block: 1px solid var(--rule);
+  background: #f3efe5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  tab-size: 2;
+}
+.prose pre code { display: block; font-size: clamp(.85rem, 2vw, .95rem); line-height: 1.55 }
+#review { scroll-margin-block-start: 1.5rem }
 .prose p a, .directory p a { color: var(--accent) }
 .empty { text-align: center }
 .directory li { font-size: 1.3rem }
-.detail .credit { margin: 1rem 0 1.75rem }
+.detail .credit { margin: .75rem 0 1.75rem; text-wrap: balance }
 .body p { font-size: 1.5rem }
-.detail .byline { margin-block: 1.5rem 2rem; font-size: .91rem }
-.detail .dateline { border-top: 1px solid var(--rule); padding-top: 1rem; justify-content: space-between }
-.detail .dateline:hover time { text-decoration: underline }
+.detail .byline { margin-block: .65rem 1rem; font-size: .91rem }
+.detail .dateline { border-top: 1px solid var(--rule); padding-top: 1rem; flex-wrap: wrap }
+.detail .dateline strong { order: 2; color: var(--accent); font-size: .9rem; margin-inline-start: auto }
+.detail .dateline:hover strong { text-decoration: underline }
 
 /* The archive and topic links still work without JavaScript. */
 #search-panel label { font: 590 2.5rem/1.25 var(--serif); letter-spacing: -.025em }
@@ -254,6 +315,27 @@ li span, .credit { font: 480 .875rem/1.45 var(--sans); letter-spacing: 0; color:
 .field button { min-width: 2.75rem; height: 2.75rem; font-size: .95rem; font-weight: 610 }
 #status, footer p { font: 450 .9rem/1.6 var(--sans); color: var(--muted) }
 #status { margin-block: 1rem }
+#search-panel p[data-topic] { margin-top: 1rem; font-weight: 600 }
+#open[aria-expanded=true] { color: var(--accent); text-decoration: underline }
+.topic-match {
+  display: flex;
+  align-items: center;
+  gap: .6rem;
+  padding-block: 1rem;
+  border-bottom: 1px solid var(--rule);
+  font-weight: 650;
+  color: var(--accent);
+}
+.topic-match:hover, .recovery :is(button, a) { text-decoration: underline }
+.topic-match span { margin-inline-start: auto; font-size: .875rem; font-weight: 520 }
+.recovery { display: flex; flex-wrap: wrap; gap: 0 1.5rem }
+.recovery :is(button, a) { padding-block: .8rem; color: var(--accent); font-weight: 600 }
+#search-panel li { display: block; position: relative }
+#search-panel li a::after { content: ""; position: absolute; inset: 0 }
+#search-panel li span { display: block; margin-top: .3rem }
+#search-panel li p { margin-top: .5rem; font-size: 1.1rem; letter-spacing: 0 }
+#partial { border-top: 1px solid var(--rule) }
+#partial summary { padding-block: 1rem }
 @media (prefers-reduced-motion: no-preference) {
   #search-panel { animation: reveal .18s cubic-bezier(.16, 1, .3, 1) }
   @keyframes reveal { from { opacity: .6; transform: translateY(-.35rem) } }
@@ -272,6 +354,21 @@ footer {
 footer p { font-size: .84rem }
 footer p:last-child { justify-self: end }
 
+@media (48rem < width < 70rem) {
+  .cols-3 { --columns: 2; row-gap: var(--space) }
+  .cols-3 article:last-child {
+    grid-column: 1 / -1;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: auto auto 1fr;
+    align-items: start;
+    column-gap: inherit;
+    padding-top: var(--space);
+    border-top: 1px solid var(--rule);
+  }
+  .cols-3 article:last-child::before { display: none }
+  .cols-3 article:last-child p { grid-column: 2; grid-row: 1 / span 3 }
+}
 @media (max-width: 62rem) {
   .row { gap: calc(var(--gutter) * 1.35) }
   .row article + article::before { left: calc(-.675 * var(--gutter)) }
@@ -285,21 +382,30 @@ footer p:last-child { justify-self: end }
   .tools { font-size: .84rem; gap: 0 1rem }
   .mark img { width: 1.6rem }
   .tools button span { display: none }
+  .tools button { min-width: 2.75rem; justify-content: center }
   .tools .search { width: 1.35rem; height: 1.35rem }
   .masthead { padding-block: .67em .5em }
   .topics { gap: 0 1.25rem; font-size: .91rem; padding-block: .25rem }
-  .topics a { padding-block: .66rem }
+  .topics a { padding-block: .66rem; min-height: 2.75rem }
   .topics [aria-current]::after { bottom: .28rem; height: 2px }
-  .edition { margin-block: 1.5rem 2.6rem }
+  .edition { margin-block: 1rem 2.25rem }
+  .edition-head, .headlines { display: block }
+  .edition-tools { flex-wrap: wrap; justify-content: space-between; gap: 0 .75rem }
+  .edition-tools > a { font-size: .8rem }
+  .headlines[open] { flex-basis: 100% }
+  .edition-head:has(.edition-tools > *) + .row { padding-top: .7rem }
   .dateline { font-size: .9rem; flex-wrap: wrap; gap: .25rem .6rem }
   .dateline span { font-size: .81rem; gap: .26rem }
   .sunrise { width: 1.35rem; height: 1.35rem }
   .row, .cols-1 article { display: block }
   .row article + article { padding-top: var(--space); margin-top: var(--space); border-top: 1px solid var(--rule) }
   .row article + article::before { display: none }
-  .row h3 { font-size: 1.95rem; margin-bottom: .48em }
+  .row h3 { font-size: 1.8rem }
   .lead article:first-child h3, .detail h1 { font-size: clamp(2.1rem, 8vw, 2.8rem) }
   .related strong { display: block; margin-bottom: .25rem }
+  .listing li a { display: block; align-content: center; min-height: 2.75rem }
+  .directory li a { display: inline-block; min-height: 2.75rem; padding-block: .6rem }
+  .detail .dateline strong { margin-inline-start: 0 }
   .title, .prose, .detail, .directory, #search-panel { margin-block: 2rem 1.5rem }
   .listing li, .directory li { display: block }
   .listing li span, .directory li span { display: block; margin-top: .35rem; text-align: left }
@@ -307,7 +413,7 @@ footer p:last-child { justify-self: end }
   footer { margin-top: 2.75rem; grid-template-columns: 1fr; gap: .35rem }
   footer p:last-child { justify-self: start }
 }
-@media (max-width: 34rem) {
+@media (max-width: 37rem) {
   .tools, .tools nav { gap: 0 .85rem; font-size: .8rem }
   .tools .mark { display: none }
   .topics { gap: 0 1.15rem }
@@ -318,8 +424,14 @@ footer p:last-child { justify-self: end }
 }
 @media (max-width: 24rem) {
   .tools, .tools nav { gap: 0 .6rem; font-size: .75rem }
-  .tools .subscribe svg { display: none }
-  .topics { font-size: .84rem; gap: 0 1rem }
+  .tools .subscribe svg, .field .search { display: none }
+  .topics { font-size: .84rem; gap: 0 .8rem }
   .dateline { font-size: .8rem; flex-direction: column; align-items: start }
   .listing .dateline { flex-direction: column; align-items: start }
+  .imprint { font-size: 1.63rem }
+  .field { gap: .5rem }
+  .field input::placeholder { font-size: 1rem }
+}
+@media (max-width: 21rem) {
+  .tools { gap: 0 .25rem }
 }

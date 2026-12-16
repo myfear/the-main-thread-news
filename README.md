@@ -4,6 +4,12 @@ A twice-daily technical newspaper about Java, the JVM, Quarkus and applied AI. G
 
 The [source directory](config/sources.yml) includes project blogs, Hacker News, JVM Weekly and Engineering With Java. The Main Thread appears only as related reading. Reddit is deferred to a separate project.
 
+## Read an edition
+
+The front page shows the latest edition in full, followed by headlines and publishers from up to five earlier editions. Each topic page leads with its newest matching edition and lists all earlier matches. Select a headline to open the permanent brief. Use the publisher link beneath the headline of a full brief to read the original. On a phone, expand the headline count to jump to a brief in the latest edition.
+
+Search checks headlines, publisher names, tags and article text. Try `Foojay` to find briefs from that publisher. Enter a topic such as `Java` to see its count and a link to all tagged briefs. A query such as `Java Foojay` lists briefs matching both terms first. Expand **Partial matches** for results containing just one term. Use Back to return to the selected result.
+
 ## Add a publication
 
 Edit [config/sources.yml](config/sources.yml) on GitHub. Under `substack`, add a line with a public homepage, including the scheme. Both custom domains and native Substack domains work.
@@ -64,7 +70,7 @@ Review the original links, dates, wording, version numbers, omissions, duplicati
 2. [Rank](scripts/rank.mjs) weights topic matches, freshness and HN points, then clusters links, identifiers, similar headlines and selected release and bilingual issue markers. Published fingerprints live in each brief's front matter. The shortlist holds at most 15 candidates. A short excerpt needs sufficient accessible article text. Detected paid previews and audio enclosures are excluded.
 3. [Edit](prompts/bob-news-editor.md) sends plain text from the shortlist to Bob in a temporary workspace. Each item gets an opaque ID. A returned proof passage must occur in that article. [Validation](scripts/validate.mjs) also checks vocabulary overlap, copied passages, safe Markdown, source IDs, 45–80 words, a maximum of five briefs and at most two HN links. The script supplies all source URLs and dates. These checks cannot guarantee factual accuracy.
 4. [Save](scripts/newsroom.mjs) writes one original Markdown file per brief. One strongly matching newsletter link can accompany the matching story. An empty selection produces no edition. A completed slot is idempotent. Production overlaps the prior window by 12 hours for late arrivals.
-5. [Build](scripts/site.mjs) prepares Roq input. Each brief has a permanent URL under `/briefs/`. The front page shows six editions, with older stories in `/archive/`, topic pages under `/topics/`, `/sources/`, `/about/`, `/rss.xml`, `/search-index.json` and `/sitemap.xml`. Search loads locally on demand. No runtime application server is required.
+5. [Build](scripts/site.mjs) prepares Roq input. Each brief has a permanent URL under `/briefs/`. The front page shows six editions, with older stories in `/archive/`, topic pages under `/topics/`, `/sources/`, `/about/`, `/rss.xml` and `/sitemap.xml`. Search loads the Roq index from `/search-index.json` and publisher and edition labels from `/search-meta.json` on demand. No runtime application server is required.
 
 ## Operate on GitHub
 

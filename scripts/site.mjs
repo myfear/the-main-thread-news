@@ -1,7 +1,7 @@
 import { mkdirSync, writeFileSync, readFileSync, existsSync, unlinkSync, copyFileSync } from 'node:fs'
 import { dirname } from 'node:path'
 import { stringify } from 'yaml'
-import { render } from './views.mjs'
+import { render, searchCredit, topicCounts } from './views.mjs'
 import { sources } from './collect.mjs'
 import { topics } from './rank.mjs'
 import { readStories } from './validate.mjs'
@@ -45,7 +45,7 @@ export function prepare(stories) {
     write('content/' + file,data,body)
   }
   copyFileSync('node_modules/lunr/lunr.min.js','public/lunr.min.js')
-  const common = {stories, sources:registry, topics, base, origin}
+  const common = {stories, sources:registry, topics, counts:topicCounts(stories), base, origin}
   const sections = [
     {type:'home',path:'/',title:brand}, {type:'archive',path:'/archive/',title:'Archive'},
     {type:'sources',path:'/sources/',title:'Sources'}, {type:'about',path:'/about/',title:'About'},
@@ -58,7 +58,7 @@ export function prepare(stories) {
     const file = type==='404' ? '404.html' : name+'.html'
     // Roq parses HTML as Qute. Encode any opening braces in third-party labels.
     const html = render({...common,page:section}).replaceAll('{','&#123;')
-    page(file,{layout:'shell',title,name:brand,author:brand,link:type==='home'?'/':path.slice(1),
+    page(file,{layout:'shell',title,name:brand,author:brand,search:false,link:type==='home'?'/':path.slice(1),
       ...(type==='404'?{'no-index-all':true}:{})}, html)
   }
   for (const story of stories) {
@@ -66,8 +66,10 @@ export function prepare(stories) {
     if (!suffix) throw Error('Missing story layout')
     const link = story.path.slice(1)
     page(link.slice(0,-1)+'.md',{layout:'brief',title:story.title,link,author:brand,date:story.date.slice(0,19).replace('T',' ')+' +0000',
-      description:story.body.replaceAll('`',''),prefix,suffix},'\n'+story.body)
+      tags:story.tags,description:story.body.replaceAll('`',''),prefix,suffix},'\n'+story.body)
   }
+  // Roq indexes the title, text and tags. Keep edition credits out of the searchable prose.
+  page('search-meta.json',null,JSON.stringify(Object.fromEntries(stories.map(s => [s.path, searchCredit(s)]))))
   page('search-index.json',null,'{#include fm/search-index.json /}')
   page('sitemap.xml',null,'{#include fm/sitemap.xml /}')
   page('rss.xml',null,rss(stories,origin+base))
