@@ -186,7 +186,7 @@ final class Feeds {
     }
 
     private static Element channel(String xml) throws IOException {
-        if (xml.getBytes(StandardCharsets.UTF_8).length > Fetch.FEED_LIMIT || UNSAFE_XML.matcher(xml).find()) {
+        if (xml.getBytes(StandardCharsets.UTF_8).length > Fetch.FEED.limit() || UNSAFE_XML.matcher(xml).find()) {
             throw new IOException("Unsafe or oversized XML");
         }
         try {
@@ -317,7 +317,7 @@ final class Feeds {
     static ObjectNode enrich(ObjectNode item, Fetch.Downloader get) {
         if (!item.path("partial").asBoolean() || item.path("paywall").asBoolean()) return item;
         try {
-            var page = get.get(item.path("url").asText(), 3_000_000);
+            var page = get.get(item.path("url").asText(), Fetch.ARTICLE);
             URI destination = Fetch.publicUrl(page.url().toString());
             if (mainThread(destination) || !Set.of("text/html", "application/xhtml+xml").contains(page.type())) {
                 return item;
@@ -350,7 +350,7 @@ final class Feeds {
         int total = 0;
         int pages = 1;
         for (int page = 0; page < pages; page++) {
-            var response = get.get(endpoint + page, Fetch.FEED_LIMIT);
+            var response = get.get(endpoint + page, Fetch.DISCOVERY);
             JsonNode data = Newsroom.JSON.readTree(response.body());
             var hits = data.path("hits");
             if (!hits.isArray() || !data.path("nbPages").isInt() || !data.path("nbHits").isInt()) {
@@ -407,7 +407,7 @@ final class Feeds {
             if (kind.equals("hn")) {
                 feed = hackerNews(since, until, get);
             } else {
-                var response = get.get(url, Fetch.FEED_LIMIT);
+                var response = get.get(url, Fetch.FEED);
                 canonical = response.url().toString();
                 Instant low = (validate || kind.equals("related")) ? Instant.MIN : since;
                 feed = parseFeed(response.body(), source.deepCopy().put("url", canonical), low, until);

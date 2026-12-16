@@ -21,7 +21,11 @@ import org.apache.hc.core5.util.Timeout;
 
 /** Public HTTPS only. Validate addresses at the point where the client opens its socket. */
 final class Fetch {
-    static final int FEED_LIMIT = 12_000_000;
+    record Resource(int limit, String accept) {}
+    static final Resource FEED = new Resource(12_000_000,
+            "application/rss+xml, application/atom+xml, application/xml;q=0.9, text/xml;q=0.8, */*;q=0.1");
+    static final Resource DISCOVERY = new Resource(12_000_000, "application/json");
+    static final Resource ARTICLE = new Resource(3_000_000, "text/html, application/xhtml+xml");
     private static final Set<Integer> REDIRECTS = Set.of(301, 302, 303, 307, 308);
     private static final Pattern BLOCKED = Pattern.compile(
             "(^|\\.)(localhost|local|internal|home\\.arpa|onion|reddit\\.com|redd\\.it)$");
@@ -31,7 +35,7 @@ final class Fetch {
 
     @FunctionalInterface
     interface Downloader {
-        Page get(String url, int limit) throws IOException;
+        Page get(String url, Resource resource) throws IOException;
     }
 
     @FunctionalInterface
@@ -114,26 +118,29 @@ final class Fetch {
         }
     };
 
-    static Page download(String raw, int limit) throws IOException {
+    static Page download(String raw, Resource resource) throws IOException {
         var timeout = Timeout.ofSeconds(15);
         var config = ConnectionConfig.custom().setConnectTimeout(timeout).setSocketTimeout(timeout).build();
         var pool = PoolingHttpClientConnectionManagerBuilder.create()
                 .setDefaultConnectionConfig(config).setDnsResolver(DNS).build();
         try (var client = HttpClients.custom().setConnectionManager(pool)
                 .disableRedirectHandling().disableAutomaticRetries().disableCookieManagement().disableContentCompression()
-                .setUserAgent("MainThreadNews/1.0 (+https://github.com/myfear/the-main-thread-news)").build()) {
-            return download(raw, limit, request -> client.executeOpen(null, request, null));
+                .setUserAgent("MainThreadNews/1.0 (RSS reader; +https://github.com/myfear/the-main-thread-news)").build()) {
+            return download(raw, resource, request -> client.executeOpen(null, request, null));
         }
     }
 
-    static Page download(String raw, int limit, Request request) throws IOException {
+    static Page download(String raw, Resource resource, Request request) throws IOException {
         URI url = publicUrl(raw);
+        int limit = resource.limit();
         long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(15);
         // Keep one wall-clock budget across redirects and slow, incremental responses.
         try (var timer = Executors.newSingleThreadScheduledExecutor(Thread.ofVirtual().factory())) {
             for (int hop = 0; hop <= 4; hop++) {
                 var get = new HttpGet(url);
+                get.setHeader("Accept", resource.accept());
                 get.setHeader("Accept-Encoding", "identity");
+                get.setHeader("Connection", "close");
                 long left = deadline - System.nanoTime();
                 if (left <= 0) throw new IOException("Download timed out");
                 var alarm = timer.schedule(get::cancel, left, TimeUnit.NANOSECONDS);
@@ -144,6 +151,13 @@ final class Fetch {
                             if (location == null) throw new IOException("Missing redirect location");
                             url = publicUrl(location.getValue(), url);
                             continue;
+                        }
+                        if (response.getCode() == 403) {
+                            // Never log a challenge page, redirect URL, or raw response headers.
+                            var mitigation = response.getFirstHeader("cf-mitigated");
+                            boolean challenge = mitigation != null && "challenge".equalsIgnoreCase(mitigation.getValue());
+                            throw new IOException("HTTP 403 on " + url.getHost() + " after " + hop + " redirects"
+                                    + (challenge ? " (interactive challenge)" : ""));
                         }
                         if (response.getCode() != 200) throw new IOException("HTTP " + response.getCode());
                         var entity = response.getEntity();

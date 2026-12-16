@@ -99,7 +99,7 @@ final class FeedTests {
         reject(() -> Fetch.checked(new InetAddress[] {InetAddress.ofLiteral("8.8.8.8"), InetAddress.ofLiteral("10.2.3.4")}));
         check(Fetch.publicUrl("https://Letters.example:443/feed#part").toString().equals(FEED), "URL normalization");
         for (String location : List.of("https://10.2.3.4", "/loop", "http://letters.example/")) {
-            reject(() -> Fetch.download(FEED, 3, request -> {
+            reject(() -> Fetch.download(FEED, Fetch.FEED, request -> {
                 var response = new BasicClassicHttpResponse(302);
                 response.addHeader("Location", location);
                 return response;
@@ -111,8 +111,28 @@ final class FeedTests {
                     ContentType.TEXT_HTML));
             return response;
         };
-        reject(() -> Fetch.download(FEED, 3, stream));
-        check(Fetch.download(FEED, 4, stream).body().equals("abcd"), "Exact download limit");
+        reject(() -> Fetch.download(FEED, new Fetch.Resource(3, "text/html"), stream));
+        check(Fetch.download(FEED, new Fetch.Resource(4, "text/html"), stream).body().equals("abcd"), "Exact download limit");
+
+        var calls = new AtomicInteger();
+        try {
+            Fetch.download(FEED, Fetch.FEED, request -> {
+                var accept = request.getFirstHeader("Accept").getValue();
+                check(accept.contains("application/rss+xml") && accept.contains("application/atom+xml"), "Feed media types");
+                if (calls.incrementAndGet() == 1) {
+                    var redirect = new BasicClassicHttpResponse(302);
+                    redirect.addHeader("Location", "https://publisher.example/rss?private=123");
+                    return redirect;
+                }
+                var denied = new BasicClassicHttpResponse(403);
+                denied.addHeader("cf-mitigated", "challenge");
+                return denied;
+            });
+            throw new AssertionError("Denied feed accepted");
+        } catch (IOException expected) {
+            check(calls.get() == 2 && expected.getMessage().equals(
+                    "HTTP 403 on publisher.example after 1 redirects (interactive challenge)"), "Safe denial report");
+        }
     }
 
     private static void feeds() throws Exception {
@@ -149,19 +169,19 @@ final class FeedTests {
         var teaser = Feeds.parseFeed(rss(item("/p", FULL + "<a>Read more</a>", "", END.toString())),
                 SOURCE, START, END).items().getFirst();
         check(teaser.get("partial").asBoolean(), "Substack cutoff");
-        var complete = Feeds.enrich(teaser, (url, limit) -> new Fetch.Page(URI.create(url), "text/html",
+        var complete = Feeds.enrich(teaser, (url, resource) -> new Fetch.Page(URI.create(url), "text/html",
                 "<nav>Noise</nav><article>" + FULL + "</article>"));
         check(!complete.get("partial").asBoolean() && !complete.get("text").asText().contains("Noise"), "Enrichment");
-        var paid = Feeds.enrich(teaser, (url, limit) -> new Fetch.Page(URI.create(url), "text/html",
+        var paid = Feeds.enrich(teaser, (url, resource) -> new Fetch.Page(URI.create(url), "text/html",
                 "<script>{\"isAccessibleForFree\":false}</script>" + FULL));
         check(paid.get("paywall").asBoolean() && paid.get("text").asText().isEmpty(), "Paid preview");
-        Feeds.enrich(paid, (url, limit) -> { throw new AssertionError("Retried paid preview"); });
-        check(Feeds.enrich(teaser, (url, limit) -> { throw new IOException("HTTP 403"); }) == teaser, "Unavailable page");
+        Feeds.enrich(paid, (url, resource) -> { throw new AssertionError("Retried paid preview"); });
+        check(Feeds.enrich(teaser, (url, resource) -> { throw new IOException("HTTP 403"); }) == teaser, "Unavailable page");
     }
 
     private static void discovery() throws Exception {
         var calls = new ArrayList<String>();
-        var news = Feeds.hackerNews(Instant.EPOCH, Instant.ofEpochSecond(10), (url, limit) -> {
+        var news = Feeds.hackerNews(Instant.EPOCH, Instant.ofEpochSecond(10), (url, resource) -> {
             String query = URLDecoder.decode(url, StandardCharsets.UTF_8);
             calls.add(query.substring(query.indexOf('>') + 1, query.indexOf("&hits")) + ":" + query.charAt(query.length() - 1));
             boolean first = calls.size() == 1;
@@ -188,7 +208,7 @@ final class FeedTests {
                 substack: [https://a.example, https://alias.example, https://broken.example]
                 related: [https://www.the-main-thread.com/feed]
                 """));
-        var result = Feeds.collect(START, END, false, list, (url, limit) -> {
+        var result = Feeds.collect(START, END, false, list, (url, resource) -> {
             if (url.contains("broken")) throw new IOException("HTTP 503");
             boolean related = url.contains("the-main-thread");
             return new Fetch.Page(URI.create(related ? url : "https://a.example/feed"), "application/rss+xml",
@@ -201,7 +221,7 @@ final class FeedTests {
         String old = rss(item("https://publisher.example/1", FULL, "", "2025-11-11T00:00:00+0000")
                 + item("https://publisher.example/2", FULL, "", "11 Dec 2025 00:00:00 UTC"));
         var validation = Feeds.collect(START, END, true, list.subList(0, 2),
-                (url, limit) -> new Fetch.Page(URI.create(url), "application/rss+xml", old));
+                (url, resource) -> new Fetch.Page(URI.create(url), "application/rss+xml", old));
         var report = validation.reports().getFirst();
         check(report.path("complete").asInt() == 2 && report.has("warning") && !report.path("matches").isEmpty(),
                 "Validation checks all entries for inactive publishers and sample topic matches");
