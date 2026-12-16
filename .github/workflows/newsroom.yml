@@ -1,0 +1,88 @@
+name: Morning editions
+on:
+  schedule:
+    - cron: '13 7 * * *'
+      timezone: Europe/Berlin
+    - cron: '17 7 * * *'
+      timezone: America/Los_Angeles
+  workflow_dispatch:
+    inputs:
+      edition:
+        description: Optional past edition in YYYY-MM-DD-berlin or YYYY-MM-DD-pacific form
+        type: string
+      rebuild:
+        description: Rebuild existing editions only, without using Bob
+        type: boolean
+        default: false
+
+concurrency:
+  group: publish-news
+  cancel-in-progress: false
+permissions: {}
+
+jobs:
+  edition:
+    if: github.ref == 'refs/heads/main' && vars.NEWS_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: write
+      pages: read
+    outputs:
+      deploy: ${{ steps.upload.outcome == 'success' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - run: npm ci --ignore-scripts
+      - run: npm test
+      - id: pages
+        uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
+      - name: Install pinned IBM Bob Shell
+        if: ${{ !inputs.rebuild }}
+        run: |
+          npm install --registry=https://registry.npmjs.org/ --allow-scripts=@officecli/officecli -g @ibm/bob@2.1.0
+          bob --version | grep -Fx 2.1.0
+      - name: Collect and edit
+        if: ${{ !inputs.rebuild }}
+        id: news
+        env:
+          BOB_API_KEY: ${{ secrets.BOB_API_KEY }}
+          EDITION: ${{ inputs.edition }}
+        run: |
+          args=()
+          if [[ -n "$EDITION" ]]; then args=(--edition "$EDITION"); fi
+          node scripts/newsroom.mjs "${args[@]}"
+      - uses: ./.github/actions/build
+        if: inputs.rebuild || steps.news.outputs.changed == 'true'
+        env:
+          SITE_URL: ${{ steps.pages.outputs.origin }}
+          QUARKUS_HTTP_ROOT_PATH: ${{ steps.pages.outputs.base_path || '/' }}
+      - name: Save validated Markdown
+        if: steps.news.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -- editions/
+          git commit -m "Publish morning edition"
+          git -c credential.helper= -c 'credential.helper=!gh auth git-credential' push origin HEAD:main
+      - id: upload
+        if: inputs.rebuild || steps.news.outputs.changed == 'true'
+        uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
+        with:
+          path: target/roq
+          retention-days: 1
+
+  publish:
+    needs: edition
+    if: needs.edition.outputs.deploy == 'true'
+    permissions:
+      pages: write
+      id-token: write
+    uses: ./.github/workflows/pages.yml

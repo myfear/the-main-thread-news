@@ -1,0 +1,11 @@
+name: Build and verify the edition
+description: Export Roq for the selected Pages URL and verify the static output
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-java@b843ebf9b913146b38da2eaa7aeddf76074ae1ad # v6.1.0
+      with:
+        distribution: temurin
+        java-version: '25'
+    - run: npm run build
+      shell: bash

@@ -1,0 +1,50 @@
+# Match whole words and phrases in the title or opening of an article.
+# Ambiguous terms count only with a context term nearby, e.g. MCP + server.
+# The highest matching weight matters most. Repeating keywords has no effect.
+topics:
+  Java:
+    weight: 5
+    terms: [Java, JVM, OpenJDK, JDK, JEP, GraalVM, Jakarta EE, JavaFX, Spring AI, Spring Boot, Project Loom, Project Valhalla]
+  Quarkus:
+    weight: 5
+    terms: [Quarkus, SmallRye, Quarkiverse]
+  LangChain4j:
+    weight: 5
+    terms: [LangChain4j]
+  Agents:
+    weight: 3
+    terms: [coding agent, coding agents, agentic coding, agentic workflow, agentic workflows, agent harness, agent harnesses, agent SDK, agent2agent, IBM Bob, Bob Shell]
+    ambiguous: [agent, agents, agentic, A2A]
+    context: [LLM, LLMs, MCP, SDK, CLI, sandbox, API, tools, tool use, tool calling, debugger, harness, inference, evals, coding, runtime, orchestration, IDE, Claude Code, Codex]
+  MCP:
+    weight: 3
+    terms: [Model Context Protocol]
+    ambiguous: [MCP]
+    context: [server, servers, client, clients, proxy, gateway, inspector, SDK, protocol, transport, OAuth, CLI, tool, tools, AI, LLM, agents, agent, Claude, Codex, Quarkus, Spring AI]
+  Skills:
+    weight: 3
+    terms: [agent skill, agent skills, SKILL.md, Claude Skills, Codex skills]
+    ambiguous: [skills]
+    context: [Claude Code, Codex, coding agents, MCP]
+
+# Skip obvious ads, recruiting and audio-only announcements before calling Bob.
+excludeHeadlines:
+  - sponsored
+  - paid partnership
+  - hiring
+  - job opening
+  - job openings
+  - job listing
+  - affiliate links
+  - promo code
+  - limited time offer
+  - black friday
+  - buy now
+  - coupon
+  - giveaway
+  - podcast
+  - podcasty
+  - java island
+  - island of java
+  - java coffee
+  - java sea

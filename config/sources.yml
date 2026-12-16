@@ -1,0 +1,19 @@
+feeds:
+  - https://quarkus.io/feed.xml
+  - https://docs.langchain4j.dev/blog/rss.xml
+  - https://inside.java/feed.xml
+  - https://foojay.io/index.xml
+  - https://blog.modelcontextprotocol.io/index.xml
+
+# Add a publication here by pasting its public homepage or /feed URL.
+substack:
+  - https://www.jvm-weekly.com
+  - https://javabulletin.substack.com
+
+discovery:
+  hackernews:
+    enabled: true
+
+# Earlier articles can accompany a brief but never compete for its slot.
+related:
+  - https://www.the-main-thread.com/feed

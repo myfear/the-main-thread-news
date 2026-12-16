@@ -1,0 +1,325 @@
+/* Fontsource 5.3.1, Latin subsets. Both families ship under the SIL OFL in fonts/. */
+@font-face {
+  font-family: Newsreader;
+  src: url(fonts/newsreader-normal.woff2) format("woff2");
+  font-weight: 200 800;
+  font-display: swap;
+}
+@font-face {
+  font-family: Newsreader;
+  src: url(fonts/newsreader-italic.woff2) format("woff2");
+  font-weight: 200 800;
+  font-style: italic;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Libre Franklin";
+  src: url(fonts/libre-franklin.woff2) format("woff2");
+  font-weight: 100 900;
+  font-display: swap;
+}
+
+:root {
+  --paper: #fcfbf7;
+  --ink: #1b2122;
+  --accent: #b12c1e;
+  --muted: #565952;
+  --rule: #c9c8bf;
+  --serif: Newsreader, Georgia, serif;
+  --sans: "Libre Franklin", system-ui, sans-serif;
+  --gutter: clamp(1.25rem, 3vw, 2.5rem);
+  --space: clamp(1.6rem, 3vw, 2.5rem);
+  color: var(--ink);
+  background: var(--paper);
+  font-family: var(--sans);
+  caret-color: var(--accent);
+  scrollbar-color: var(--muted) var(--paper);
+  text-underline-offset: .17em;
+}
+* { box-sizing: border-box }
+body {
+  width: min(74rem, 92%);
+  margin: 0 auto;
+  overflow-wrap: anywhere;
+}
+[hidden] { display: none !important }
+::selection { color: var(--ink); background: #f7cabb }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px }
+.sr, .skip:not(:focus) {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.skip:focus { display: block; padding-block: 1rem }
+a { color: inherit; text-decoration: none }
+button {
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  border: none;
+  padding: 0;
+}
+:is(a, button):hover, [aria-current] { color: var(--accent) }
+:is(a, button):active { color: #812317 }
+:is(p, .related) a, a.end-link { text-decoration: underline; text-decoration-thickness: 1px }
+.icon { width: 1.18em; height: 1.18em; vertical-align: -.2em }
+.external { width: .94em; height: .94em; margin-left: .14em; vertical-align: -.07em }
+h1, h2, h3, ul, p { margin: 0; padding: 0 }
+h1, h2, h3 { font: 610 2rem/1.1 var(--serif); letter-spacing: -.015em; text-wrap: balance }
+ul { list-style: none }
+p { font: 420 1.25rem/1.5 var(--serif); text-wrap: pretty; max-width: 70ch }
+code { font: .81em/1.25 ui-monospace, monospace; letter-spacing: -.015em }
+time { font-variant-numeric: tabular-nums }
+
+/* Nameplate and navigation */
+.tools, nav {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0 clamp(1rem, 2.15vw, 1.85rem);
+  font: 560 .89rem/1.4 var(--sans);
+}
+.tools {
+  padding-block: .4rem;
+  border-bottom: 1px solid var(--rule);
+}
+.tools nav { margin-right: auto }
+.tools a, .tools button, footer nav a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+  gap: .4em;
+}
+.tools .subscribe { color: var(--accent); font-weight: 680; gap: .12em }
+.subscribe:hover, .related a:hover, p a:hover, .end-link:hover { text-decoration: underline; text-decoration-thickness: 2px }
+.mark img { display: block; width: 2rem; height: auto }
+.masthead, .imprint {
+  display: block;
+  font: 710 clamp(1.5rem, 8.25vw, 6rem)/1 var(--serif);
+  letter-spacing: -.025em;
+  color: var(--ink);
+}
+.masthead {
+  padding: .41em 0 .25em;
+  text-align: center;
+  font-variation-settings: "opsz" 60;
+}
+.masthead:hover, .imprint:hover { color: var(--ink) }
+.masthead i, .imprint i { color: var(--accent); font-weight: 570 }
+.topics {
+  border-top: 4px double var(--ink);
+  border-bottom: 1px solid var(--ink);
+  justify-content: center;
+  gap: 0 clamp(1rem, 4vw, 3.7rem);
+  font-size: .965rem;
+  font-weight: 640;
+}
+.topics a { padding-block: 1.05rem .95rem; position: relative }
+.topics [aria-current]::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 -1px;
+  height: 3px;
+  background: var(--accent);
+}
+main { min-height: 36vh }
+.title { margin: 3rem 0 1.25rem; font-size: clamp(2.6rem, 5vw, 4.25rem) }
+
+/* An issue can contain one to five briefs. The lead expands into a spread
+   when a row has only one story. Following rows use equal columns. */
+.edition { margin-block: 2rem 3.5rem }
+.dateline {
+  display: flex;
+  gap: .65rem 1rem;
+  align-items: center;
+  font: 640 1rem/1.5 var(--sans);
+  letter-spacing: 0;
+}
+.edition .dateline::after {
+  content: "";
+  flex: 1;
+  border-top: 1px solid var(--rule);
+}
+.dateline span {
+  display: inline-flex;
+  align-items: center;
+  gap: .45rem;
+  font-weight: 520;
+  color: var(--muted);
+  font-size: .9rem;
+  order: 1;
+}
+.sunrise { color: var(--accent); width: 1.6rem; height: 1.6rem; stroke-width: 1.6 }
+.row {
+  display: grid;
+  padding-block: var(--space);
+  grid-template-columns: repeat(var(--columns, 1), minmax(0, 1fr));
+  gap: calc(var(--gutter) * 2);
+}
+.row + .row, .related { border-top: 1px solid var(--rule) }
+.cols-2 { --columns: 2 }
+.cols-3 { --columns: 3 }
+.lead.cols-2 { grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr) }
+.row article { position: relative }
+.row article + article::before {
+  content: "";
+  position: absolute;
+  left: calc(-1 * var(--gutter));
+  top: 0;
+  bottom: 0;
+  border-left: 1px solid var(--rule);
+}
+.row h3 { margin-bottom: .48em; font-size: clamp(1.75rem, 2.45vw, 2.3rem) }
+.row p { font-size: 1.18rem; line-height: 1.46 }
+.cols-1 article {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  align-content: start;
+  gap: 0 calc(var(--gutter) * 1.3);
+}
+.cols-1 article p { grid-column: 2; grid-row: 1 / span 2 }
+.cols-1 h3 { font-size: clamp(2rem, 3.2vw, 2.75rem); margin: 0 }
+.lead article:first-child h3, .detail h1 {
+  font-size: clamp(2.65rem, 4.55vw, 3.9rem);
+  line-height: 1.04;
+  letter-spacing: -.017em;
+}
+.lead article:first-child p { font-size: 1.4rem; line-height: 1.45 }
+@media (min-width: 48.01rem) {
+  .lead article:first-child h3.long { font-size: clamp(2.35rem, 3.8vw, 3.25rem) }
+}
+.byline {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .5rem 1.25rem;
+  align-items: baseline;
+  color: var(--muted);
+  margin-top: 1.18rem;
+  font: 480 .81rem/1.5 var(--sans);
+}
+.source, .tags { display: inline-flex; gap: .25rem .75rem; flex-wrap: wrap }
+.source a { color: var(--ink); font-weight: 660 }
+.source a:hover { color: var(--accent) }
+.tags a { color: var(--accent); font-weight: 600 }
+.tags a:hover { text-decoration: underline }
+.related { padding-block: 1rem; line-height: 1.55; font-size: .94rem }
+.related strong { margin-right: .75rem }
+.edition + .edition { padding-top: 1.5rem; border-top: 1px solid var(--ink) }
+.end-link { display: block; width: fit-content; margin: 1rem auto; font-weight: 640; padding-block: 1rem }
+.end-link svg { margin-left: .5em }
+
+/* Index pages, individual briefs and editorial notes */
+.listing {
+  display: grid;
+  grid-template-columns: 16rem 1fr;
+  gap: 1rem 2rem;
+  border-top: 1px solid var(--ink);
+  padding-block: 1.65rem;
+  scroll-margin-block: 1rem;
+}
+.listing .dateline { flex-direction: column; align-items: start; gap: .35rem }
+.listing li, .directory li, #results li {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: .25rem 1.25rem;
+  font: 550 1.48rem/1.25 var(--serif);
+  letter-spacing: -.015em;
+  padding-block: 1rem;
+}
+.listing li:first-child { padding-top: 0 }
+li + li { border-top: 1px solid var(--rule) }
+li span, .credit { font: 480 .875rem/1.45 var(--sans); letter-spacing: 0; color: var(--muted) }
+.listing li span { flex: 0 0 10rem; text-align: right }
+.prose, .directory, .detail, #search-panel { max-width: 46rem; margin: 3.5rem auto }
+.prose h2, .directory h2 { margin: 2rem 0 .6rem }
+.prose p + p { margin-top: 1rem }
+.prose p a, .directory p a { color: var(--accent) }
+.empty { text-align: center }
+.directory li { font-size: 1.3rem }
+.detail .credit { margin: 1rem 0 1.75rem }
+.body p { font-size: 1.5rem }
+.detail .byline { margin-block: 1.5rem 2rem; font-size: .91rem }
+.detail .dateline { border-top: 1px solid var(--rule); padding-top: 1rem; justify-content: space-between }
+.detail .dateline:hover time { text-decoration: underline }
+
+/* The archive and topic links still work without JavaScript. */
+#search-panel label { font: 590 2.5rem/1.25 var(--serif); letter-spacing: -.025em }
+.field { display: flex; padding: .5rem 0; gap: 1rem; align-items: center; border-bottom: 2px solid var(--ink) }
+.field input { flex: 1; min-width: 0; font: 450 1.16rem/1.5 var(--sans); color: inherit; background: none; border: 0 }
+.field input::placeholder { color: var(--muted) }
+.field button { min-width: 2.75rem; height: 2.75rem; font-size: .95rem; font-weight: 610 }
+#status, footer p { font: 450 .9rem/1.6 var(--sans); color: var(--muted) }
+#status { margin-block: 1rem }
+@media (prefers-reduced-motion: no-preference) {
+  #search-panel { animation: reveal .18s cubic-bezier(.16, 1, .3, 1) }
+  @keyframes reveal { from { opacity: .6; transform: translateY(-.35rem) } }
+}
+
+footer {
+  display: grid;
+  align-items: center;
+  grid-template-columns: 1fr auto;
+  gap: .75rem 1rem;
+  padding-block: 1.5rem 2.5rem;
+  border-top: 4px double var(--ink);
+  margin-top: 4rem;
+}
+.imprint { font-size: 2rem; padding-top: .18em }
+footer p { font-size: .84rem }
+footer p:last-child { justify-self: end }
+
+@media (max-width: 62rem) {
+  .row { gap: calc(var(--gutter) * 1.35) }
+  .row article + article::before { left: calc(-.675 * var(--gutter)) }
+  .lead.cols-2 { grid-template-columns: minmax(0, 1.38fr) minmax(0, 1fr) }
+  .lead article:first-child p { font-size: 1.28rem }
+  .listing { grid-template-columns: 1fr }
+  .listing .dateline { flex-direction: row; align-items: center; justify-content: space-between }
+}
+@media (max-width: 48rem) {
+  body { width: 90% }
+  .tools { font-size: .84rem; gap: 0 1rem }
+  .mark img { width: 1.6rem }
+  .tools button span { display: none }
+  .tools .search { width: 1.35rem; height: 1.35rem }
+  .masthead { padding-block: .67em .5em }
+  .topics { gap: 0 1.25rem; font-size: .91rem; padding-block: .25rem }
+  .topics a { padding-block: .66rem }
+  .topics [aria-current]::after { bottom: .28rem; height: 2px }
+  .edition { margin-block: 1.5rem 2.6rem }
+  .dateline { font-size: .9rem; flex-wrap: wrap; gap: .25rem .6rem }
+  .dateline span { font-size: .81rem; gap: .26rem }
+  .sunrise { width: 1.35rem; height: 1.35rem }
+  .row, .cols-1 article { display: block }
+  .row article + article { padding-top: var(--space); margin-top: var(--space); border-top: 1px solid var(--rule) }
+  .row article + article::before { display: none }
+  .row h3 { font-size: 1.95rem; margin-bottom: .48em }
+  .lead article:first-child h3, .detail h1 { font-size: clamp(2.1rem, 8vw, 2.8rem) }
+  .related strong { display: block; margin-bottom: .25rem }
+  .title, .prose, .detail, .directory, #search-panel { margin-block: 2rem 1.5rem }
+  .listing li, .directory li { display: block }
+  .listing li span, .directory li span { display: block; margin-top: .35rem; text-align: left }
+  .body p { font-size: 1.3rem }
+  footer { margin-top: 2.75rem; grid-template-columns: 1fr; gap: .35rem }
+  footer p:last-child { justify-self: start }
+}
+@media (max-width: 34rem) {
+  .tools, .tools nav { gap: 0 .85rem; font-size: .8rem }
+  .tools .mark { display: none }
+  .topics { gap: 0 1.15rem }
+  .topics::before { content: ""; flex-basis: 100%; order: 1 }
+  .topics a:nth-child(n+5) { order: 2 }
+  .dateline, .listing .dateline { justify-content: space-between }
+  .edition .dateline::after { display: none }
+}
+@media (max-width: 24rem) {
+  .tools, .tools nav { gap: 0 .6rem; font-size: .75rem }
+  .tools .subscribe svg { display: none }
+  .topics { font-size: .84rem; gap: 0 1rem }
+  .dateline { font-size: .8rem; flex-direction: column; align-items: start }
+  .listing .dateline { flex-direction: column; align-items: start }
+}
