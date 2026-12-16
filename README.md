@@ -35,6 +35,12 @@ A positive weight multiplies relevance. The optional filters match case-insensit
 
 **Check live feeds** runs when the registry changes. Inspect the Actions log for the resolved feed, publisher, latest title and date, usable excerpts, duplicate aliases, example matches and inactivity warnings. A successful merge to main makes the publication eligible on the next run and updates the Sources page on the next build. Use a pull request to review validation before merging. Direct edits on main take effect immediately.
 
+### Compare feed clients on GitHub
+
+Open **Actions → Compare Java and curl feeds → Run workflow** on `main`. The [diagnostic](.github/workflows/diagnose-feeds.yml) checks enabled `*.substack.com` feeds alongside JVM Weekly as a control. Each pair uses one runner, the same validated public IP address, HTTP/1.1 and matching request headers. The clients alternate who goes first. Neither follows redirects or retries a challenge. Run `jbang newsroom/CompareFeeds.java` with curl 8.4 or newer for a local comparison.
+
+Read the job summary for each HTTP status, media type and eligible entry count. Both clients use the newsroom feed parser. A challenge page means the publisher's network returned a challenge in place of RSS. A successful diagnostic means both clients received responses. **Check live feeds** still fails on any unavailable source.
+
 ## Run locally
 
 Use JDK 25, [JBang](https://www.jbang.dev/download/) and a POSIX shell. Set `JAVA_HOME` to the JDK. CI uses JBang 0.143.0. The Maven wrapper is included. The first run downloads dependencies. Building saved editions needs neither an editor key nor Node.js.

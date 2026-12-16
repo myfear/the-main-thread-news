@@ -1,5 +1,5 @@
 //JAVA 25
-//SOURCES Newsroom.java FeedTests.java EditorialTests.java
+//SOURCES Newsroom.java FeedTests.java EditorialTests.java CompareFeeds.java
 
 import java.nio.file.Files;
 import java.time.DateTimeException;

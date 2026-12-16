@@ -431,8 +431,8 @@ final class Feeds {
             }
             return new Collected(report, items);
         } catch (Exception e) {
-            if (e instanceof Fetch.InteractiveChallenge challenge && challenge.direct) {
-                report.put("interactiveChallenge", true);
+            if (e instanceof Fetch.ChallengePage challenge && challenge.direct) {
+                report.put("challengePage", true);
             }
             String error = e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage();
             return new Collected(report.put("error", tidy(error, 160)), List.of());
@@ -476,8 +476,8 @@ final class Feeds {
             if (!report.has("error")) continue;
             // Use only the configured hostname and fixed text in workflow commands and Markdown.
             String host = URI.create(report.get("url").asText()).getHost();
-            String reason = report.path("interactiveChallenge").asBoolean()
-                    ? " (HTTP 403, interactive challenge)" : "";
+            String reason = report.path("challengePage").asBoolean()
+                    ? " (HTTP 403, challenge page)" : "";
             String message = "Skipped source " + host + reason;
             Plan.report("GITHUB_STEP_SUMMARY", "- " + message);
             System.err.println(("true".equals(System.getenv("GITHUB_ACTIONS")) ? "::warning::" : "") + message);

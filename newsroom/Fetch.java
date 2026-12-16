@@ -14,6 +14,7 @@ import java.util.regex.Pattern;
 import org.apache.hc.client5.http.DnsResolver;
 import org.apache.hc.client5.http.classic.methods.HttpGet;
 import org.apache.hc.client5.http.config.ConnectionConfig;
+import org.apache.hc.client5.http.impl.classic.CloseableHttpClient;
 import org.apache.hc.client5.http.impl.classic.HttpClients;
 import org.apache.hc.client5.http.impl.io.PoolingHttpClientConnectionManagerBuilder;
 import org.apache.hc.core5.http.ClassicHttpResponse;
@@ -21,6 +22,7 @@ import org.apache.hc.core5.util.Timeout;
 
 /** Public HTTPS only. Validate addresses at the point where the client opens its socket. */
 final class Fetch {
+    static final String USER_AGENT = "MainThreadNews/1.0 (RSS reader; +https://github.com/myfear/the-main-thread-news)";
     record Resource(int limit, String accept) {}
     static final Resource FEED = new Resource(12_000_000,
             "application/rss+xml, application/atom+xml, application/xml;q=0.9, text/xml;q=0.8, */*;q=0.1");
@@ -33,11 +35,11 @@ final class Fetch {
 
     record Page(URI url, String type, String body) {}
 
-    static final class InteractiveChallenge extends IOException {
+    static final class ChallengePage extends IOException {
         final boolean direct;
 
-        InteractiveChallenge(URI url, int redirects) {
-            super("HTTP 403 on " + url.getHost() + " after " + redirects + " redirects (interactive challenge)");
+        ChallengePage(URI url, int redirects) {
+            super("HTTP 403 on " + url.getHost() + " after " + redirects + " redirects (challenge page)");
             direct = redirects == 0;
         }
     }
@@ -127,14 +129,18 @@ final class Fetch {
         }
     };
 
-    static Page download(String raw, Resource resource) throws IOException {
+    static CloseableHttpClient client(DnsResolver resolver) {
         var timeout = Timeout.ofSeconds(15);
         var config = ConnectionConfig.custom().setConnectTimeout(timeout).setSocketTimeout(timeout).build();
         var pool = PoolingHttpClientConnectionManagerBuilder.create()
-                .setDefaultConnectionConfig(config).setDnsResolver(DNS).build();
-        try (var client = HttpClients.custom().setConnectionManager(pool)
+                .setDefaultConnectionConfig(config).setDnsResolver(resolver).build();
+        return HttpClients.custom().setConnectionManager(pool)
                 .disableRedirectHandling().disableAutomaticRetries().disableCookieManagement().disableContentCompression()
-                .setUserAgent("MainThreadNews/1.0 (RSS reader; +https://github.com/myfear/the-main-thread-news)").build()) {
+                .setUserAgent(USER_AGENT).build();
+    }
+
+    static Page download(String raw, Resource resource) throws IOException {
+        try (var client = client(DNS)) {
             return download(raw, resource, request -> client.executeOpen(null, request, null));
         }
     }
@@ -165,7 +171,7 @@ final class Fetch {
                             // Never log a challenge page, redirect URL, or raw response headers.
                             var mitigation = response.getFirstHeader("cf-mitigated");
                             if (mitigation != null && "challenge".equalsIgnoreCase(mitigation.getValue())) {
-                                throw new InteractiveChallenge(url, hop);
+                                throw new ChallengePage(url, hop);
                             }
                             throw new IOException("HTTP 403 on " + url.getHost() + " after " + hop + " redirects");
                         }

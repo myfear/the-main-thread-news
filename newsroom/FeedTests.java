@@ -129,10 +129,28 @@ final class FeedTests {
                 return denied;
             });
             throw new AssertionError("Denied feed accepted");
-        } catch (Fetch.InteractiveChallenge expected) {
+        } catch (Fetch.ChallengePage expected) {
             check(!expected.direct && calls.get() == 2 && expected.getMessage().equals(
-                    "HTTP 403 on publisher.example after 1 redirects (interactive challenge)"), "Safe denial report");
+                    "HTTP 403 on publisher.example after 1 redirects (challenge page)"), "Safe denial report");
         }
+    }
+
+    private static void comparison() {
+        var sample = new CompareFeeds.Sample();
+        String valid = rss(item("/one", FULL, "", END.toString()));
+        sample.headers(403, "text/html; charset=UTF-8", "challenge");
+        sample.parse(valid, SOURCE, END);
+        check(sample.media.equals("text/html") && sample.result.equals("challenge page"), "Challenge takes precedence");
+        sample.headers(403, "text/html", "");
+        check(sample.result.equals("HTTP error"), "Ordinary denial");
+        sample.headers(200, "application/xml", "");
+        sample.parse("<html/>", SOURCE, END);
+        check(sample.result.equals("invalid feed"), "A successful status alone does not establish a feed");
+        sample.parse(valid, SOURCE, END);
+        check(sample.result.equals("1 eligible"), "Use the normal feed parser for both clients");
+        var unsafe = new CompareFeeds.Sample();
+        unsafe.headers(200, "text/html|untrusted", "");
+        check(unsafe.media.equals("-"), "Untrusted media type in summary");
     }
 
     private static void feeds() throws Exception {
@@ -219,7 +237,7 @@ final class FeedTests {
                 && result.reports().get(2).get("error").asText().equals("HTTP 503"), "Source failure isolation");
 
         var blocked = Feeds.collect(START, END, true, list.subList(0, 3), (url, resource) -> {
-            if (url.contains("alias")) throw new Fetch.InteractiveChallenge(URI.create(url), 1);
+            if (url.contains("alias")) throw new Fetch.ChallengePage(URI.create(url), 1);
             return Fetch.download(url, resource, request -> {
                 var response = new BasicClassicHttpResponse(403);
                 if (!url.contains("broken")) response.addHeader("cf-mitigated", "challenge");
@@ -228,9 +246,9 @@ final class FeedTests {
         });
         check(blocked.items().isEmpty() && blocked.reports().stream().allMatch(r -> r.has("error")),
                 "Refused requests never supply stories");
-        check(blocked.reports().getFirst().path("interactiveChallenge").asBoolean()
-                && !blocked.reports().get(1).has("interactiveChallenge")
-                && !blocked.reports().get(2).has("interactiveChallenge"), "Only direct interactive challenges are flagged");
+        check(blocked.reports().getFirst().path("challengePage").asBoolean()
+                && !blocked.reports().get(1).has("challengePage")
+                && !blocked.reports().get(2).has("challengePage"), "Only direct challenge pages are flagged");
 
         String old = rss(item("https://publisher.example/1", FULL, "", "2025-11-11T00:00:00+0000")
                 + item("https://publisher.example/2", FULL, "", "11 Dec 2025 00:00:00 UTC"));
@@ -262,6 +280,7 @@ final class FeedTests {
     static void run() throws Exception {
         registry();
         transport();
+        comparison();
         feeds();
         discovery();
         collection();
