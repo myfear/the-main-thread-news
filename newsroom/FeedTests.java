@@ -135,6 +135,39 @@ final class FeedTests {
         }
     }
 
+    private static void daily() throws Exception {
+        var source = Feeds.sources(Newsroom.YAML.readTree(
+                "substack: [{url: https://letters.substack.com, rss2json: true}]")).getFirst();
+        check(DailyFeeds.enabled(source), "Daily feed opt-in");
+        reject(() -> Feeds.sources(Newsroom.YAML.readTree("substack: [{url: https://letters.example, rss2json: true}]")));
+        String url = source.get("url").asText();
+        check(DailyFeeds.request(url, "test").equals("https://api.rss2json.com/v1/api.json?"
+                + "rss_url=https%3A%2F%2Fletters.substack.com%2Ffeed&format=xml&count=20&api_key=test"), "Fixed relay");
+        reject(() -> DailyFeeds.request("https://letters.substack.com.example/feed", "test"));
+        reject(() -> Fetch.download(url, Fetch.FEED, request -> {
+            check(request.getAuthority().getHostName().equals("letters.substack.com"), "Followed a credentialed redirect");
+            var response = new BasicClassicHttpResponse(302);
+            response.addHeader("Location", "https://other.example/feed");
+            return response;
+        }, false));
+        String feed = rss(item("/p/public", FULL, "", END.toString()));
+        check(DailyFeeds.verify(source, feed, END).items().size() == 1, "Original publisher URL");
+        reject(() -> DailyFeeds.verify(source, rss(item("https://other.example/p/story", FULL, "", END.toString())), END));
+        var snapshot = Newsroom.JSON.createObjectNode().put("fetched", END.toString());
+        snapshot.putObject("feeds").put(url, feed);
+        byte[] key = new byte[32];
+        byte[] data = DailyFeeds.encrypt(snapshot, key);
+        check(DailyFeeds.decrypt(data, key, END).equals(snapshot), "Authenticated daily snapshot");
+        reject(() -> DailyFeeds.decrypt(data, key, END.plusSeconds(27 * 3600)));
+        data[data.length - 1] ^= 1;
+        try {
+            DailyFeeds.decrypt(data, key, END);
+            throw new AssertionError("Tampered snapshot accepted");
+        } catch (javax.crypto.AEADBadTagException expected) {
+            // Untrusted cache entries must fail authentication.
+        }
+    }
+
     private static void comparison() {
         var sample = new CompareFeeds.Sample();
         String valid = rss(item("/one", FULL, "", END.toString()));
@@ -280,6 +313,7 @@ final class FeedTests {
     static void run() throws Exception {
         registry();
         transport();
+        daily();
         comparison();
         feeds();
         discovery();

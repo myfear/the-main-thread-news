@@ -1,5 +1,5 @@
 //JAVA 25
-//SOURCES Plan.java Stories.java Fetch.java Feeds.java Ranking.java Editorial.java Site.java Verify.java
+//SOURCES Plan.java Stories.java Fetch.java Feeds.java DailyFeeds.java Ranking.java Editorial.java Site.java Verify.java
 //DEPS com.fasterxml.jackson.dataformat:jackson-dataformat-yaml:2.22.2
 //DEPS org.jsoup:jsoup:1.23.2
 //DEPS org.apache.httpcomponents.client5:httpclient5:5.6.5
@@ -264,6 +264,7 @@ public class Newsroom {
                 }
             }
             case "pilot" -> pilot(args);
+            case "refresh-daily" -> DailyFeeds.refresh();
             case "feeds" -> Feeds.validate();
             case "prepare", "verify" -> {
                 boolean pilot = args.length == 2 && args[1].equals("--pilot");

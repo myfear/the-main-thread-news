@@ -97,7 +97,7 @@ final class Feeds {
             String kind = group.equals("feeds") ? "feed" : group;
             for (var row : config.get(group)) {
                 JsonNode entry = row.isTextual() ? object().put("url", row.textValue()) : row;
-                settings(entry, "url", "enabled", "weight", "include", "exclude");
+                settings(entry, "url", "enabled", "weight", "include", "exclude", "rss2json");
                 if (entry.has("enabled")) {
                     if (!entry.get("enabled").isBoolean()) throw new IllegalArgumentException("Expected enabled boolean");
                     if (!entry.get("enabled").asBoolean()) continue;
@@ -116,6 +116,13 @@ final class Feeds {
                 }
                 if (!seen.add(url.toString())) throw new IllegalArgumentException("Duplicate source " + url);
                 var source = object().put("kind", kind).put("url", url.toString()).put("weight", weight);
+                if (entry.has("rss2json")) {
+                    if (!entry.get("rss2json").isBoolean() || !kind.equals("substack")
+                            || !url.getHost().matches("[a-z0-9-]+\\.substack\\.com")) {
+                        throw new IllegalArgumentException("rss2json requires a native Substack publication and a boolean");
+                    }
+                    source.put("rss2json", entry.get("rss2json").asBoolean());
+                }
                 for (String field : List.of("include", "exclude")) {
                     var values = source.putArray(field);
                     if (!entry.has(field)) continue;

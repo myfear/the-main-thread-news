@@ -8,13 +8,17 @@ feeds:
 # Add a publication here by pasting its public homepage or /feed URL.
 substack:
   - https://www.jvm-weekly.com
-  - https://javabulletin.substack.com
-  - https://artificialcode.substack.com
+  - url: https://javabulletin.substack.com
+    rss2json: true
+  - url: https://artificialcode.substack.com
+    rss2json: true
   - https://www.gorkem-ercan.com
   - https://generativeprogrammer.com
   - https://www.decodingai.com
-  - https://adamtornhill.substack.com
-  - https://wonderingaboutai.substack.com
+  - url: https://adamtornhill.substack.com
+    rss2json: true
+  - url: https://wonderingaboutai.substack.com
+    rss2json: true
 
 discovery:
   hackernews:

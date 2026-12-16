@@ -140,12 +140,20 @@ final class Fetch {
     }
 
     static Page download(String raw, Resource resource) throws IOException {
+        return download(raw, resource, true);
+    }
+
+    static Page download(String raw, Resource resource, boolean redirects) throws IOException {
         try (var client = client(DNS)) {
-            return download(raw, resource, request -> client.executeOpen(null, request, null));
+            return download(raw, resource, request -> client.executeOpen(null, request, null), redirects);
         }
     }
 
     static Page download(String raw, Resource resource, Request request) throws IOException {
+        return download(raw, resource, request, true);
+    }
+
+    static Page download(String raw, Resource resource, Request request, boolean redirects) throws IOException {
         URI url = publicUrl(raw);
         int limit = resource.limit();
         long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(15);
@@ -162,6 +170,7 @@ final class Fetch {
                 try (var response = request.open(get)) {
                     try {
                         if (REDIRECTS.contains(response.getCode())) {
+                            if (!redirects) throw new IOException("Unexpected redirect");
                             var location = response.getFirstHeader("Location");
                             if (location == null) throw new IOException("Missing redirect location");
                             url = publicUrl(location.getValue(), url);

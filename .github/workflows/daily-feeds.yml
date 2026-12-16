@@ -1,0 +1,58 @@
+name: Refresh daily feeds
+on:
+  schedule:
+    - cron: '15 5 * * *'
+      timezone: Europe/Berlin
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: daily-feeds
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    if: github.ref == 'refs/heads/main' && vars.NEWS_ENABLED == 'true' && github.run_attempt == 1
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - name: Reserve the first main run of the UTC day
+        id: day
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          day=$(date -u +%F)
+          first=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/daily-feeds.yml/runs?branch=main&created=$day&per_page=100" \
+            --jq '.workflow_runs | min_by(.run_number) | .id')
+          if [[ -z "$first" || "$first" == null ]]; then
+            echo '::error::Cannot confirm the daily refresh history.'
+            exit 1
+          fi
+          if [[ "$first" == "$GITHUB_RUN_ID" ]]; then
+            echo "date=$day" >> "$GITHUB_OUTPUT"
+          else
+            echo "Daily refresh already reserved by run $first. No provider requests." >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: steps.day.outputs.date
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/jbang
+        if: steps.day.outputs.date
+      - name: Check the newsroom before loading secrets
+        if: steps.day.outputs.date
+        run: jbang newsroom/Checks.java
+      - name: Refresh configured rss2json feeds once
+        id: fetch
+        if: steps.day.outputs.date
+        env:
+          RSS2JSON_API_KEY: ${{ secrets.RSS2JSON_API_KEY }}
+          NEWS_FEED_CACHE_KEY: ${{ secrets.NEWS_FEED_CACHE_KEY }}
+          FEED_DAY: ${{ steps.day.outputs.date }}
+        run: jbang run --offline newsroom/Newsroom.java refresh-daily
+      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        if: always() && steps.fetch.outputs.saved == 'true'
+        with:
+          path: target/daily-feeds.bin
+          key: news-daily-v1-${{ steps.day.outputs.date }}
