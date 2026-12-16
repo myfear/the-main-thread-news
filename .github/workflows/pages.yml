@@ -1,17 +1,33 @@
 name: Deploy verified static output
 on:
   workflow_call:
+    inputs:
+      revision:
+        description: Commit containing the Markdown used for this artifact
+        required: true
+        type: string
 permissions: {}
 jobs:
   pages:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
+      contents: read
       pages: write
       id-token: write
     environment:
       name: github-pages
       url: ${{ steps.publish.outputs.page_url }}
     steps:
+      - name: Refuse stale artifacts even when only deployment is retried
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REVISION: ${{ inputs.revision }}
+        run: |
+          current=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq '.object.sha')
+          if [[ -z "$REVISION" || "$REVISION" != "$current" ]]; then
+            echo '::error::The artifact is stale. Start a fresh rebuild on main.'
+            exit 1
+          fi
       - id: publish
         uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

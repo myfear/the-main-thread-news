@@ -1,5 +1,16 @@
 ---
+layout: shell
 ---
-{=page.data.getString('prefix').raw}
-{#insert /}
-{=page.data.getString('suffix').raw}
+{#let story=page.data.story}
+<article class="detail">
+  <h1>{=page.title}</h1>
+  {#include partials/byline story=story /}
+  <div class="body">{#insert /}</div>
+  {#include partials/tags story=story /}
+  <p class="credit">By {=site.title} · <a href="{=site.data.root}about/#review">Drafted with IBM Bob Shell</a></p>
+  {#if story.related??}
+    {#include partials/related item=story.related /}
+  {/if}
+  <a class="dateline" href="{=site.data.root}archive/#edition-{=page.data.edition.id}">{#include partials/dateline edition=page.data.edition /}<strong>View edition {#include partials/icon name='arrow' /}</strong></a>
+</article>
+{/let}

@@ -1,6 +1,6 @@
 # The Main Thread News
 
-A twice-daily technical newspaper about Java, the JVM, Quarkus and applied AI. GitHub Actions collects public articles. IBM Bob Shell drafts short English briefs. [Quarkus Roq](https://iamroq.dev/docs/) renders the Markdown to static HTML for GitHub Pages.
+A twice-daily technical newspaper about Java, the JVM, Quarkus and applied AI. GitHub Actions runs a Java 25 newsroom with [JBang](https://www.jbang.dev/). IBM Bob Shell drafts short English briefs. [Quarkus Roq](https://iamroq.dev/docs/) renders the Markdown to static HTML for GitHub Pages.
 
 The [source directory](config/sources.yml) combines project blogs, Hacker News and technical newsletters. JVM Weekly and Engineering With Java cover the Java ecosystem. Publications such as Artificial Code, The Software Maker and The Generative Programmer contribute field reports on LangChain4j, MCP and coding agents. The Main Thread appears only as related reading. Reddit is deferred to a separate project.
 
@@ -37,47 +37,61 @@ A positive weight multiplies relevance. The optional filters match case-insensit
 
 ## Run locally
 
-Use Node.js 24 or newer, JDK 25, and a POSIX shell. Set `JAVA_HOME` to the JDK. Maven is provided by the wrapper.
+Use JDK 25, [JBang](https://www.jbang.dev/download/) and a POSIX shell. Set `JAVA_HOME` to the JDK. CI uses JBang 0.143.0. The Maven wrapper is included. The first run downloads dependencies. Building saved editions needs neither an editor key nor Node.js.
 
 ```sh
-npm ci --ignore-scripts
-npm test
-npm run feeds
-npm run build
-python3 -m http.server 8000 --bind 127.0.0.1 --directory target/roq
+jbang newsroom/Checks.java
+jbang newsroom/Newsroom.java prepare
+./mvnw --batch-mode verify
+jbang newsroom/Newsroom.java verify
+jwebserver -b 127.0.0.1 -p 8000 -d "$PWD/target/roq"
 ```
 
-Open [localhost](http://localhost:8000/). The build uses [Quarkus](https://quarkus.io/guides/) 3.40.1.2 with Roq 2.2.1, Qute, the sitemap and Lunr extensions. It checks permalinks, static assets, headings, Markdown output, site navigation, RSS, sitemap and search. An empty checkout shows a first-edition notice. The validation workflow also exercises a synthetic story at the GitHub project path.
+Open [localhost](http://localhost:8000/). The [Qute layouts](templates/layouts) and [partials](templates/partials) render the structured front matter prepared by Java. [Quarkus](https://quarkus.io/guides/) 3.40.1.2 and Roq 2.2.1 export the site to `target/roq/`. The [verifier](newsroom/Verify.java) compares the exported pages with the saved Markdown and checks navigation, bylines, links, search, RSS and the sitemap. With no editions, the home page shows a first-edition notice.
+
+To test a project URL, export `SITE_URL=https://myfear.github.io` and `QUARKUS_HTTP_ROOT_PATH=/the-main-thread-news` before all three build steps. The [validation workflow](.github/workflows/validate.yml) uses this path and adds a synthetic story in its isolated checkout.
+
+### Check the newsroom
+
+- Run `jbang newsroom/Plan.java` to see the latest completed slot. Pass an ID such as `2026-12-16-berlin` to check a particular edition. Planning reads the clock and the edition directory without contacting any publisher or editor.
+- Run `jbang newsroom/Checks.java` for offline tests of the planner, collector, ranking, editor output, atomic saves and saved URL fingerprints.
+- Run `jbang newsroom/Newsroom.java feeds` to check the live sources without calling Bob.
+- After `prepare`, optionally run `node --test tests/brief-search.test.mjs` with Node.js 24 or newer to exercise browser search locally. It uses the same Lunr 2.3.9 file that JBang extracts from the pinned Maven artifact. There is no npm install for site builds or tests.
 
 ### Private editorial review
 
-Install [IBM Bob Shell](https://www.npmjs.com/package/@ibm/bob) 2.1.0 and place a dedicated IBM Bob key file outside this checkout. Only run Bob if you accept its license and the cost of each invocation. The runner passes `--accept-license`, caps each invocation at one Bobcoin and disables tools, subagents and MCP.
+Only drafting requires [IBM Bob Shell](https://www.npmjs.com/package/@ibm/bob) 2.1.0 and Node.js 24. Keep the dedicated key file outside this checkout. Only run Bob if you accept its license and the cost of each invocation. The editor passes `--accept-license`, caps each invocation at one Bobcoin and disables tools, subagents and MCP.
 
 ```sh
-npm install --global @ibm/bob@2.1.0
-npm run edition -- --pilot --replay 6 --key-file /path/outside/repository/news.json
-npm run preview
-python3 -m http.server 8000 --bind 127.0.0.1 --directory target/roq
+npm install --global --ignore-scripts @ibm/bob@2.1.0
+jbang newsroom/Newsroom.java pilot --replay 6 --key-file /path/outside/repository/news.json
+jbang newsroom/Newsroom.java prepare --pilot
+./mvnw --batch-mode verify
+jbang newsroom/Newsroom.java verify --pilot
+jwebserver -b 127.0.0.1 -p 8000 -d "$PWD/target/roq"
 ```
 
-A replay uses the most recent six completed windows and today's available feed history. For a live pilot, omit `--replay 6` and run each morning in Berlin and Los Angeles for three days. Supply `--edition YYYY-MM-DD-berlin` or `--edition YYYY-MM-DD-pacific` to select a past slot. The key file contains `apikey` and `expiresAt`. An environment variable named `BOB_API_KEY` is also supported.
+A replay uses the most recent six completed windows and today's available feed history. For a live pilot, omit `--replay 6` and run each morning in Berlin and Los Angeles for three days. Supply `--edition YYYY-MM-DD-berlin` or `--edition YYYY-MM-DD-pacific` to select a past slot. The key file contains `apikey` and an ISO 8601 `expiresAt` timestamp. An environment variable named `BOB_API_KEY` is also supported.
 
 Review the original links, dates, wording, version numbers, omissions, duplication, paywalls, tags and cost. Private editions and review reports live under `.pilot/`. CI refuses pilot mode. Never upload a pilot build. Never commit `.pilot/`, `target/`, generated `content/` or credentials. Public builds load only reviewed or automatically validated Markdown under `editions/`.
 
 ## How an edition works
 
-1. [Collect](scripts/collect.mjs) polls public HTTPS feeds and [HN Algolia](https://hn.algolia.com/api) in paginated time slices. HN dates are submission dates. The collector checks redirects and DNS addresses, limits response sizes and rejects XML declarations that can expand external entities. An unavailable source is skipped. When all primary sources fail, the run stops.
-2. [Rank](scripts/rank.mjs) weights topic matches, freshness and HN points, then clusters links, identifiers, similar headlines and selected release and bilingual issue markers. Published fingerprints live in each brief's front matter. The shortlist holds at most 15 candidates. A short excerpt needs sufficient accessible article text. Detected paid previews and audio enclosures are excluded.
-3. [Edit](prompts/bob-news-editor.md) sends plain text from the shortlist to Bob in a temporary workspace. Each item gets an opaque ID. A returned proof passage must occur in that article. [Validation](scripts/validate.mjs) also checks vocabulary overlap, copied passages, safe Markdown, source IDs, 45–80 words, a maximum of five briefs and at most two HN links. The script supplies all source URLs and dates. These checks cannot guarantee factual accuracy.
-4. [Save](scripts/newsroom.mjs) writes one original Markdown file per brief. One strongly matching newsletter link can accompany the matching story. An empty selection produces no edition. A completed slot is idempotent. Production overlaps the prior window by 12 hours for late arrivals.
-5. [Build](scripts/site.mjs) prepares Roq input. Each brief has a permanent URL under `/briefs/`. The front page shows six editions, with older stories in `/archive/`, topic pages under `/topics/`, `/sources/`, `/about/`, `/rss.xml` and `/sitemap.xml`. Search loads the Roq index from `/search-index.json` and publisher and edition labels from `/search-meta.json` on demand. No runtime application server is required.
+1. [Plan](newsroom/Plan.java) resolves one Berlin or Pacific cutoff. An existing edition ends the run before dependency restoration, collection or editing. Production includes the 12 hours before the previous cutoff to catch late feeds.
+2. [Collect](newsroom/Feeds.java) reads RSS, Atom and [HN Algolia](https://hn.algolia.com/api) with four concurrent workers. HN dates are submission dates. The [HTTP client](newsroom/Fetch.java) checks public HTTPS addresses at connection time and after redirects. It limits response sizes and download time. The parser rejects DTDs and entity declarations. If every primary source fails, the run stops.
+3. [Rank](newsroom/Ranking.java) combines topic weights, freshness and HN points. Fingerprints in each brief identify repeated links, releases and translated issues. The first pass selects up to 15 articles for enrichment. The second drops incomplete and paid previews. Only the runner's private temporary file holds the shortlist between steps.
+4. [Edit](newsroom/Editorial.java) gives Bob the [prompt](prompts/bob-news-editor.md), opaque IDs and plain text in a temporary workspace. Java checks the proof passage, vocabulary overlap, copied text, safe Markdown, source IDs, 45–80 words, a maximum of five briefs and at most two HN links. Java supplies URLs and dates. These checks cannot guarantee factual accuracy.
+5. [Save](newsroom/Editorial.java) writes the complete edition into a temporary directory, then renames it. One matching story can include a related newsletter article. An empty selection leaves the previous edition online.
+6. [Prepare](newsroom/Site.java) supplies Qute with edition groups, topic counts, labels and article data. The front page shows six editions. Each story has a permanent URL under `/briefs/`. Older stories appear in `/archive/` and on topic pages. Browser search loads `/search-index.json` and `/search-meta.json` on demand.
 
 ## Operate on GitHub
 
+Project-owned workflow code uses Java and Bash. Two exceptions allow vendor JavaScript. GitHub's commit-pinned actions provide checkout, tool setup, caching and Pages deployment. The [Bob action](.github/actions/bob/action.yml) sets up Node.js 24 and checks the IBM distribution's SHA-512 digest only for a nonempty shortlist. Only the drafting step receives `BOB_API_KEY`. The site serves browser JavaScript as static files. Any additional workflow JavaScript requires explicit approval.
+
 - Set the Actions secret `BOB_API_KEY` in the repository. Rotate it before expiry. No GitHub App key is required.
 - Select **GitHub Actions** as the Pages source. Keep repository variable `NEWS_ENABLED` at `false` until the pilot is approved. To start publication, set it to `true` and run **Morning editions** on main or wait for the next scheduled slot.
-- [The schedule](.github/workflows/newsroom.yml) runs daily at 07:13 Europe/Berlin and 07:17 America/Los_Angeles, including weekends. GitHub uses [local time zones](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#schedule). Delivery can be delayed. No secrets go to pull request checks.
-- The build checks the site before committing Markdown. A failed edit or build leaves the current site in place. The same run deploys only `target/roq` through the `github-pages` environment. To recover after a successful commit but failed deployment, use **Rebuild existing editions only**. Manual text corrections should preserve the filename to keep links stable.
+- [The schedule](.github/workflows/newsroom.yml) runs daily at 07:13 Europe/Berlin and 07:17 America/Los_Angeles, including weekends. GitHub uses [local time zones](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#schedule). Delivery can be delayed. Pull request checks receive no Bob key.
+- The build checks the site before committing Markdown. A failed edit or build leaves the current site in place. The same run deploys only `target/roq` through the `github-pages` environment. If `main` advances, stale jobs stop. After a successful commit and failed deployment, dispatch a **new** run on `main` with **Rebuild existing editions only**. This skips collection and Bob. Manual text corrections should preserve the filename to keep links stable.
 - To pause, set `NEWS_ENABLED` to `false`. This stops new runs from editing or deploying. The last successful site stays online.
 
 ### Custom domain

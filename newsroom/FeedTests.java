@@ -1,0 +1,235 @@
+import java.io.ByteArrayInputStream;
+import java.io.IOException;
+import java.net.InetAddress;
+import java.net.URI;
+import java.net.URLDecoder;
+import java.nio.charset.StandardCharsets;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
+
+import com.fasterxml.jackson.databind.node.ObjectNode;
+import org.apache.hc.core5.http.ContentType;
+import org.apache.hc.core5.http.io.entity.InputStreamEntity;
+import org.apache.hc.core5.http.message.BasicClassicHttpResponse;
+
+/** Offline fixtures. A request to an actual publisher is never required here. */
+final class FeedTests {
+    private static final Instant START = Instant.parse("2026-12-10T00:00:00Z");
+    private static final Instant END = Instant.parse("2026-12-11T00:00:00Z");
+    private static final String FULL = "<p>Java virtual threads and server throughput. </p>".repeat(22);
+    private static final String FEED = "https://letters.example/feed";
+    private static final ObjectNode SOURCE = Newsroom.JSON.createObjectNode().put("kind", "substack").put("url", FEED);
+
+    @FunctionalInterface
+    private interface Attempt {
+        void run() throws Exception;
+    }
+
+    private static void reject(Attempt attempt) throws Exception {
+        try {
+            attempt.run();
+        } catch (IllegalArgumentException | IOException expected) {
+            return;
+        }
+        throw new AssertionError("Invalid input accepted");
+    }
+
+    private static void check(boolean ok, String message) {
+        if (!ok) throw new AssertionError(message);
+    }
+
+    private static String rss(String items) {
+        return "<rss><channel><title>Letters &amp; Notes</title>" + items + "</channel></rss>";
+    }
+
+    private static String item(String url, String html, String extra, String date) {
+        return "<item><title><![CDATA[Java &amp; JVM <script>bad</script>]]></title><link>" + url
+                + "</link><pubDate>" + date + "</pubDate><content:encoded><![CDATA[" + html
+                + "]]></content:encoded>" + extra + "</item>";
+    }
+
+    private static void registry() throws Exception {
+        var config = Newsroom.YAML.readTree("""
+                feeds:
+                  - https://inside.java/feed.xml
+                substack:
+                  - https://a.substack.com/
+                  - https://letters.example/feed/
+                  - url: https://b.example
+                    include: [JVM]
+                    exclude: [jobs]
+                    weight: 1.4
+                  - url: https://disabled.example
+                    enabled: false
+                discovery:
+                  hackernews:
+                    enabled: true
+                """);
+        var list = Feeds.sources(config);
+        check(list.stream().map(s -> s.get("url").asText()).toList().equals(List.of("https://inside.java/feed.xml",
+                "https://a.substack.com/feed", FEED, "https://b.example/feed", "https://news.ycombinator.com/")), "Sources");
+        var feed = Feeds.parseFeed(rss(item("/1", FULL, "", END.toString()) + item("/2", "jobs", "", END.toString())),
+                list.get(3), START, END);
+        check(feed.items().size() == 1 && feed.items().getFirst().get("weight").asDouble() == 1.4, "Source filters");
+        for (String invalid : List.of("substack: [https://a.example, https://a.example/feed]",
+                "substack: [https://a.example/p/post]", "feeds: [{url: https://a.example, include: JVM}]",
+                "substack: [https://www.the-main-thread.com]", "feed: [https://a.example]", "discovery: {hackernews: true}",
+                "feeds: [{url: https://a.example, weight: -1}]", "feeds: [{url: https://a.example, enabled: 1}]")) {
+            reject(() -> Feeds.sources(Newsroom.YAML.readTree(invalid)));
+        }
+    }
+
+    private static void transport() throws Exception {
+        for (String url : List.of("http://letters.example", "https://u:pw@letters.example", "https://letters.example:8080",
+                "https://localhost./", "https://0177.1/", "https://[::1]", "https://[::ffff:10.0.0.1]",
+                "https://169.254.169.254/", "https://0xC0A80001/", "https://test.internal/", "https://127.0.0.1.",
+                "https://host.local/", "https://redd.it/post", "https://[2001:db8::1]/", "https://[2002::1]/")) {
+            reject(() -> Fetch.publicUrl(url));
+        }
+        for (String ip : List.of("fc00::1", "100.64.10.1", "192.0.2.1", "224.1.2.3", "172.20.1.2", "198.19.1.1")) {
+            check(!Fetch.publicAddress(InetAddress.ofLiteral(ip)), "Accepted " + ip);
+        }
+        for (String ip : List.of("2606:4700:3030::6815:1759", "8.8.8.8", "100.128.1.1")) {
+            check(Fetch.publicAddress(InetAddress.ofLiteral(ip)), "Rejected " + ip);
+        }
+        reject(() -> Fetch.checked(new InetAddress[] {InetAddress.ofLiteral("8.8.8.8"), InetAddress.ofLiteral("10.2.3.4")}));
+        check(Fetch.publicUrl("https://Letters.example:443/feed#part").toString().equals(FEED), "URL normalization");
+        for (String location : List.of("https://10.2.3.4", "/loop", "http://letters.example/")) {
+            reject(() -> Fetch.download(FEED, 3, request -> {
+                var response = new BasicClassicHttpResponse(302);
+                response.addHeader("Location", location);
+                return response;
+            }));
+        }
+        Fetch.Request stream = request -> {
+            var response = new BasicClassicHttpResponse(200);
+            response.setEntity(new InputStreamEntity(new ByteArrayInputStream("abcd".getBytes(StandardCharsets.UTF_8)),
+                    ContentType.TEXT_HTML));
+            return response;
+        };
+        reject(() -> Fetch.download(FEED, 3, stream));
+        check(Fetch.download(FEED, 4, stream).body().equals("abcd"), "Exact download limit");
+    }
+
+    private static void feeds() throws Exception {
+        String guid = "<guid isPermaLink=\"false\">007</guid>";
+        String html = "<script>Injected</script><p style='display: none'>Invisible</p><p>JVM &amp; Java</p>" + FULL;
+        String xml = rss(item("/p/story", html, guid, "Fri, 11 Dec 2026 00:00:00 +0000")
+                + item("/p/copy", FULL, guid, END.toString())
+                + item("/p/audio", FULL, "<enclosure type='audio/mpeg'/>", END.toString())
+                + item("http://public.example/p/bad", FULL, "", END.toString())
+                + item("/p/new", FULL, "", "2026-12-12") + item("/p/boundary", FULL, "", START.toString()));
+        var feed = Feeds.parseFeed(xml, SOURCE, START, END);
+        check(feed.count() == 6 && feed.items().size() == 1 && feed.publisher().equals("Letters & Notes"), "RSS entries");
+        var story = feed.items().getFirst();
+        check(story.get("url").asText().equals("https://letters.example/p/story")
+                && story.get("title").asText().equals("Java & JVM") && !story.path("partial").asBoolean()
+                && story.get("text").asText().startsWith("JVM & Java Java virtual"), "RSS content");
+        for (String invalid : List.of("<!DOCTYPE rss SYSTEM 'x'>" + xml, "<rss><channel>",
+                "<rss>" + "<item>".repeat(55) + "</item>".repeat(55) + "</rss>")) {
+            reject(() -> Feeds.parseFeed(invalid, SOURCE, START, END));
+        }
+        String archive = "<item><description>" + "&lt;p&gt;Java&lt;/p&gt;".repeat(25_001) + "</description></item>";
+        check(Feeds.parseFeed(rss(archive + item("/today", FULL, "", END.toString())), SOURCE, START, END)
+                .items().size() == 1, "Escaped HTML in large feeds must not suppress a new entry");
+        String atom = """
+                <feed xmlns="http://www.w3.org/2005/Atom"><title>Java</title><entry>
+                <title>JDK 28</title><id>urn:abc</id><link rel="self" href="/feed"/>
+                <link rel="alternate" href="/post"/><published>2026-12-11T01:00:00+01:00</published>
+                <updated>2027-01-01</updated><summary type="html">&lt;p&gt;Short story&lt;/p&gt;</summary>
+                </entry></feed>
+                """;
+        var post = Feeds.parseFeed(atom, SOURCE, START, END).items().getFirst();
+        check(post.get("text").asText().equals("Short story") && post.get("partial").asBoolean()
+                && post.get("url").asText().equals("https://letters.example/post"), "Atom alternate");
+        var teaser = Feeds.parseFeed(rss(item("/p", FULL + "<a>Read more</a>", "", END.toString())),
+                SOURCE, START, END).items().getFirst();
+        check(teaser.get("partial").asBoolean(), "Substack cutoff");
+        var complete = Feeds.enrich(teaser, (url, limit) -> new Fetch.Page(URI.create(url), "text/html",
+                "<nav>Noise</nav><article>" + FULL + "</article>"));
+        check(!complete.get("partial").asBoolean() && !complete.get("text").asText().contains("Noise"), "Enrichment");
+        var paid = Feeds.enrich(teaser, (url, limit) -> new Fetch.Page(URI.create(url), "text/html",
+                "<script>{\"isAccessibleForFree\":false}</script>" + FULL));
+        check(paid.get("paywall").asBoolean() && paid.get("text").asText().isEmpty(), "Paid preview");
+        Feeds.enrich(paid, (url, limit) -> { throw new AssertionError("Retried paid preview"); });
+        check(Feeds.enrich(teaser, (url, limit) -> { throw new IOException("HTTP 403"); }) == teaser, "Unavailable page");
+    }
+
+    private static void discovery() throws Exception {
+        var calls = new ArrayList<String>();
+        var news = Feeds.hackerNews(Instant.EPOCH, Instant.ofEpochSecond(10), (url, limit) -> {
+            String query = URLDecoder.decode(url, StandardCharsets.UTF_8);
+            calls.add(query.substring(query.indexOf('>') + 1, query.indexOf("&hits")) + ":" + query.charAt(query.length() - 1));
+            boolean first = calls.size() == 1;
+            boolean left = query.contains("<=5");
+            var data = Newsroom.JSON.createObjectNode().put("nbPages", first ? 5 : left ? 2 : 1)
+                    .put("nbHits", first ? 1000 : 2);
+            var hits = data.putArray("hits");
+            if (!first) {
+                int id = left ? (query.endsWith("1") ? 1 : 5) : 10;
+                hits.addObject().put("objectID", "" + id).put("title", "JDK 28").put("created_at_i", id)
+                        .put("url", "https://jdk.example/" + id);
+                if (!left) hits.addObject().put("objectID", "9").put("created_at_i", 9).put("title", "Java").putNull("url");
+            }
+            return new Fetch.Page(URI.create(url), "application/json", data.toString());
+        });
+        check(calls.equals(List.of("0,created_at_i<=10:0", "0,created_at_i<=5:0", "0,created_at_i<=5:1",
+                "5,created_at_i<=10:0")), "HN windows");
+        check(news.items().stream().map(i -> i.get("id").asText()).toList().equals(List.of("hn-5", "hn-1", "hn-10")),
+                "HN disjoint boundaries");
+    }
+
+    private static void collection() throws Exception {
+        var list = Feeds.sources(Newsroom.YAML.readTree("""
+                substack: [https://a.example, https://alias.example, https://broken.example]
+                related: [https://www.the-main-thread.com/feed]
+                """));
+        var result = Feeds.collect(START, END, false, list, (url, limit) -> {
+            if (url.contains("broken")) throw new IOException("HTTP 503");
+            boolean related = url.contains("the-main-thread");
+            return new Fetch.Page(URI.create(related ? url : "https://a.example/feed"), "application/rss+xml",
+                    rss(item("/p/story", FULL, "", (related ? START : END).toString())));
+        });
+        check(result.items().size() == 1 && result.related().size() == 1, "Related reading and aliases");
+        check(result.reports().get(1).get("error").asText().contains("Duplicate")
+                && result.reports().get(2).get("error").asText().equals("HTTP 503"), "Source failure isolation");
+
+        String old = rss(item("https://publisher.example/1", FULL, "", "2025-11-11T00:00:00+0000")
+                + item("https://publisher.example/2", FULL, "", "11 Dec 2025 00:00:00 UTC"));
+        var validation = Feeds.collect(START, END, true, list.subList(0, 2),
+                (url, limit) -> new Fetch.Page(URI.create(url), "application/rss+xml", old));
+        var report = validation.reports().getFirst();
+        check(report.path("complete").asInt() == 2 && report.has("warning") && !report.path("matches").isEmpty(),
+                "Validation checks all entries for inactive publishers and sample topic matches");
+        check(validation.reports().get(1).path("error").asText().contains("Duplicate"), "Same GUIDs at different feed URLs");
+
+        var fifth = new CountDownLatch(1);
+        var active = new AtomicInteger();
+        var input = List.of(1, 2, 3, 4, 5, 6);
+        var results = Feeds.parallel(input, i -> {
+            check(active.incrementAndGet() <= 4, "Exceeded download concurrency");
+            try {
+                if (i == 1) check(fifth.await(3, TimeUnit.SECONDS), "Stalled behind slow source");
+                if (i == 5) fifth.countDown();
+                return i;
+            } catch (InterruptedException e) {
+                throw new AssertionError(e);
+            } finally {
+                active.decrementAndGet();
+            }
+        });
+        check(results.equals(input), "Registry order");
+    }
+
+    static void run() throws Exception {
+        registry();
+        transport();
+        feeds();
+        discovery();
+        collection();
+    }
+}

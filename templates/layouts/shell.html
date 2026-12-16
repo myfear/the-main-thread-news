@@ -1,3 +1,51 @@
 ---
 ---
-{#insert /}
+{#let root=site.data.root}
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{=page.title}{#if page.data.link != '/'} | {=site.title}{/if}</title>
+  <meta name="description" content="{=page.description}">
+  {#if page.data.link == '404.html'}
+    <meta name="robots" content="noindex">
+  {#else}
+    <link rel="canonical" href="{=page.url.absolute}">
+  {/if}
+  <link rel="alternate" type="application/rss+xml" title="{=site.title}" href="{=root}rss.xml">
+  <link rel="icon" href="{=root}thread.svg" type="image/svg+xml">
+  <link rel="preload" href="{=root}fonts/newsreader-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="{=root}news.css">
+  <script type="module" src="{=root}search.js"></script>
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <header>
+    <div class="tools">
+      <a class="mark" href="{=root}" aria-label="Front page"><img src="{=root}thread.svg" alt="" width="34" height="31"></a>
+      <nav aria-label="Publication">{#include partials/nav /}</nav>
+      <button id="open" aria-label="Search" aria-controls="search-panel" aria-expanded="false" hidden>{#include partials/icon name='search' /}<span>Search</span></button>
+      <a class="subscribe" href="https://www.the-main-thread.com/subscribe" aria-label="Subscribe to The Main Thread newsletter">Subscribe{#include partials/icon name='external' /}</a>
+    </div>
+    <a class="masthead" href="{=root}">The Main Thread <i>News</i></a>
+    <nav class="topics" aria-label="Topics">
+      <a href="{=root}"{#if page.data.link == '/'} aria-current="page"{/if}>Latest</a>
+      {#for topic in site.data.topics}
+        <a href="{=root}{=topic.link}"{#if page.data.link == topic.link} aria-current="page"{/if}>{=topic.label}</a>
+      {/for}
+    </nav>
+  </header>
+  {#include partials/search /}
+  <main id="main">{#insert /}</main>
+  <footer>
+    <a class="imprint" href="{=root}">The Main Thread <i>News</i></a>
+    <nav aria-label="Footer">{#include partials/nav /}
+      <a href="{=root}rss.xml">{#include partials/icon name='rss' /} RSS</a>
+    </nav>
+    <p>Briefs drafted with IBM Bob Shell. <a href="{=root}about/">Our editorial process</a></p>
+    <p>Longer reads at <a href="https://www.the-main-thread.com/">The Main Thread{#include partials/icon name='external' /}</a></p>
+  </footer>
+</body>
+</html>
+{/let}

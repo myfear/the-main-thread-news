@@ -30,33 +30,51 @@ jobs:
       pages: read
     outputs:
       deploy: ${{ steps.upload.outcome == 'success' }}
+      revision: ${{ steps.revision.outputs.sha }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
-        with:
-          node-version: '24'
-          package-manager-cache: false
-      - run: npm ci --ignore-scripts
-      - run: npm test
-      - id: pages
-        uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
-      - name: Install pinned IBM Bob Shell
+      - name: Reject stale checkouts
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash .github/check-main.sh
+      - uses: ./.github/actions/jbang
+      - name: Resolve the edition once
         if: ${{ !inputs.rebuild }}
-        run: |
-          npm install --registry=https://registry.npmjs.org/ --allow-scripts=@officecli/officecli -g @ibm/bob@2.1.0
-          bob --version | grep -Fx 2.1.0
-      - name: Collect and edit
-        if: ${{ !inputs.rebuild }}
+        id: plan
+        env:
+          EDITION: ${{ inputs.edition }}
+        run: jbang newsroom/Plan.java "$EDITION"
+      - name: Run offline newsroom checks
+        if: inputs.rebuild || steps.plan.outputs.collect == 'true'
+        uses: ./.github/actions/checks
+      - name: Collect and rank public sources
+        if: steps.plan.outputs.collect == 'true'
+        id: shortlist
+        env:
+          EDITION: ${{ steps.plan.outputs.edition }}
+        run: jbang newsroom/Newsroom.java collect "$EDITION"
+      - uses: ./.github/actions/bob
+        if: steps.shortlist.outputs.ready == 'true'
+      - name: Confirm main before spending Bobcoins
+        if: steps.shortlist.outputs.ready == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash .github/check-main.sh
+      - name: Draft and validate briefs
+        if: steps.shortlist.outputs.ready == 'true'
         id: news
         env:
           BOB_API_KEY: ${{ secrets.BOB_API_KEY }}
-          EDITION: ${{ inputs.edition }}
-        run: |
-          args=()
-          if [[ -n "$EDITION" ]]; then args=(--edition "$EDITION"); fi
-          node scripts/newsroom.mjs "${args[@]}"
+          EDITION: ${{ steps.plan.outputs.edition }}
+        run: jbang run --offline newsroom/Newsroom.java edit "$EDITION"
+      - name: Discard any unconsumed shortlist
+        if: always() && steps.plan.outputs.collect == 'true'
+        run: rm -f -- "$RUNNER_TEMP/news-shortlist.json"
+      - id: pages
+        if: inputs.rebuild || steps.news.outputs.changed == 'true'
+        uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
       - uses: ./.github/actions/build
         if: inputs.rebuild || steps.news.outputs.changed == 'true'
         env:
@@ -66,12 +84,21 @@ jobs:
         if: steps.news.outputs.changed == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
+          EDITION: ${{ steps.plan.outputs.edition }}
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -- editions/
-          git commit -m "Publish morning edition"
+          git add -- "editions/$EDITION/"
+          git commit -m "Publish $EDITION"
           git -c credential.helper= -c 'credential.helper=!gh auth git-credential' push origin HEAD:main
+      - name: Confirm the exported revision before upload
+        id: revision
+        if: inputs.rebuild || steps.news.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          bash .github/check-main.sh
+          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
       - id: upload
         if: inputs.rebuild || steps.news.outputs.changed == 'true'
         uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
@@ -83,6 +110,9 @@ jobs:
     needs: edition
     if: needs.edition.outputs.deploy == 'true'
     permissions:
+      contents: read
       pages: write
       id-token: write
     uses: ./.github/workflows/pages.yml
+    with:
+      revision: ${{ needs.edition.outputs.revision }}

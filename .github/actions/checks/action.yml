@@ -1,0 +1,24 @@
+name: Test the newsroom
+description: Restore the Maven cache only for runs that may build the site
+inputs:
+  fixture:
+    description: Include an offline sample in the isolated validation build
+    default: 'false'
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-java@b843ebf9b913146b38da2eaa7aeddf76074ae1ad # v6.1.0
+      with:
+        distribution: temurin
+        java-version: '25'
+        cache: maven
+        cache-dependency-path: |
+          pom.xml
+          newsroom/Newsroom.java
+    - shell: bash
+      env:
+        FIXTURE: ${{ inputs.fixture }}
+      run: |
+        args=()
+        if [[ "$FIXTURE" == true ]]; then args=(--fixture); fi
+        jbang newsroom/Checks.java "${args[@]}"

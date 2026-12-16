@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 520 414" width="520" height="414"
-     role="img" aria-label="GitHub Actions runs Node.js to collect and rank feeds and Hacker News links. IBM Bob Shell drafts briefs. Node.js checks the drafts against the selected sources and saves Markdown. Quarkus Roq builds the site for GitHub Pages. Saved fingerprints inform the next run.">
+     role="img" aria-label="GitHub Actions runs Java with JBang to collect and rank feeds and Hacker News links. IBM Bob Shell drafts briefs. Java checks the drafts against the selected sources and saves Markdown. Quarkus Roq builds the site for GitHub Pages. Saved fingerprints inform the next run.">
   <defs>
     <marker id="arrow" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="10" refX="9" refY="5" orient="auto">
       <path d="M0 0 10 5 0 10 2 5Z" fill="#b12c1e"/>
@@ -27,13 +27,13 @@
     <path d="M196 386H324"/>
   </g>
   <g class="labels">
-    <text x="96" y="74">Node.js</text>
+    <text x="96" y="74">JBang</text>
     <text x="260" y="136">≤ 15 stories</text>
     <text x="410" y="211">0–5 briefs</text>
     <text x="260" y="201" transform="rotate(19 260 207)">Candidates</text>
     <text x="260" y="262">Markdown</text>
     <text x="114" y="214">Fingerprints</text>
-    <text x="145" y="337">site.mjs</text>
+    <text x="145" y="337">Site.java</text>
     <text x="260" y="376">Checked site</text>
   </g>
   <g fill="#fff" stroke="#1b2122" stroke-width="1.5">

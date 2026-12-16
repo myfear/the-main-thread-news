@@ -1,0 +1,18 @@
+name: Install JBang
+description: Use the runner's JDK 25 for dependency-free planning and feed checks
+runs:
+  using: composite
+  steps:
+    - name: Verify and install JBang 0.143.0
+      shell: bash
+      working-directory: ${{ runner.temp }}
+      run: |
+        curl --fail --silent --show-error --location --retry 3 \
+          https://github.com/jbangdev/jbang/releases/download/v0.143.0/jbang.tar -o jbang.tar
+        echo 'a9d127a8d967b36d5def6277a185c757c7d553c2f53d5f03b22c4112625f4c7a  jbang.tar' | sha256sum --check
+        tar xf jbang.tar
+        echo "$RUNNER_TEMP/jbang/bin" >> "$GITHUB_PATH"
+        export JAVA_HOME="${JAVA_HOME_25_X64:?Expected the hosted runner JDK 25}"
+        echo "JAVA_HOME=$JAVA_HOME" >> "$GITHUB_ENV"
+        echo "$JAVA_HOME/bin" >> "$GITHUB_PATH"
+        jbang/bin/jbang version

@@ -15,14 +15,11 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+      - uses: ./.github/actions/jbang
+      - name: Run offline checks and create a synthetic edition
+        uses: ./.github/actions/checks
         with:
-          node-version: '24'
-          package-manager-cache: false
-      - run: npm ci --ignore-scripts
-      - run: npm test
-      - name: Exercise publishing on a synthetic, offline edition
-        run: node tests/fixture.mjs
+          fixture: 'true'
       - uses: ./.github/actions/build
         env:
           SITE_URL: https://myfear.github.io

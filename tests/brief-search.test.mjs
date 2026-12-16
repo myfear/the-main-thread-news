@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import lunr from 'lunr'
+import lunr from '../public/lunr.min.js'
 import { createSearch } from '../public/brief-search.js'
 
 function brief(slug, title, text, tags = ['Java'], publisher = 'Daily Tech') {

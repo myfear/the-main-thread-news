@@ -1,0 +1,302 @@
+import java.io.IOException;
+import java.io.StringWriter;
+import java.net.URI;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
+import java.text.ListFormat;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneOffset;
+import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
+
+import javax.xml.stream.XMLOutputFactory;
+import javax.xml.stream.XMLStreamException;
+import javax.xml.stream.XMLStreamWriter;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.node.ArrayNode;
+import com.fasterxml.jackson.databind.node.ObjectNode;
+
+/** Prepare structured front matter for Roq. Qute owns the HTML and escaping. */
+final class Site {
+    private static final String BRAND = "The Main Thread News";
+    private static final String DESCRIPTION =
+            "Short technical briefs on Java, Quarkus and applied AI, with morning editions in Berlin and on the US West Coast.";
+    private static final DateTimeFormatter SHORT = DateTimeFormatter.ofPattern("MMM d, uuuu", Locale.US);
+    private static final DateTimeFormatter FULL = DateTimeFormatter.ofPattern("EEEE, MMMM d, uuuu", Locale.US);
+    private static final DateTimeFormatter RSS_DATE =
+            DateTimeFormatter.ofPattern("EEE, dd MMM uuuu HH:mm:ss 'GMT'", Locale.US).withZone(ZoneOffset.UTC);
+    private static final Map<String, String> PUBLISHERS = Map.ofEntries(
+            Map.entry("quarkus.io", "Quarkus"),
+            Map.entry("docs.langchain4j.dev", "LangChain4j"),
+            Map.entry("inside.java", "Inside Java"),
+            Map.entry("foojay.io", "Foojay"),
+            Map.entry("blog.modelcontextprotocol.io", "Model Context Protocol"),
+            Map.entry("www.jvm-weekly.com", "JVM Weekly"),
+            Map.entry("javabulletin.substack.com", "Engineering With Java"),
+            Map.entry("artificialcode.substack.com", "Artificial Code"),
+            Map.entry("www.gorkem-ercan.com", "The Software Maker"),
+            Map.entry("generativeprogrammer.com", "The Generative Programmer"),
+            Map.entry("www.decodingai.com", "Decoding AI Magazine"),
+            Map.entry("adamtornhill.substack.com", "Code for Humans and Machines"),
+            Map.entry("wonderingaboutai.substack.com", "Wondering About AI"),
+            Map.entry("www.the-main-thread.com", "The Main Thread"),
+            Map.entry("hn.algolia.com", "Hacker News"),
+            Map.entry("news.ycombinator.com", "Hacker News"));
+
+    private final Set<String> generated = new LinkedHashSet<>();
+
+    static void prepare(List<ObjectNode> stories) throws Exception {
+        new Site().generate(stories);
+    }
+
+    private void generate(List<ObjectNode> stories) throws Exception {
+        Files.createDirectories(Path.of("public"));
+        try (var lunr = Site.class.getResourceAsStream("/META-INF/resources/_static/lunr/2.3.9/lunr.min.js")) {
+            if (lunr == null) {
+                throw new IOException("Missing Lunr 2.3.9 browser library");
+            }
+            Files.copy(lunr, Path.of("public/lunr.min.js"), StandardCopyOption.REPLACE_EXISTING);
+        }
+        var home = section(BRAND, "/").put("root", Newsroom.base());
+        var topics = home.putArray("topics");
+        var examples = new ArrayList<String>();
+        var links = new LinkedHashSet<String>();
+        for (String topic : Newsroom.topics()) {
+            String link = "topics/" + topic.toLowerCase(Locale.ROOT) + "/";
+            if (!topic.matches("[A-Za-z0-9][A-Za-z0-9-]*") || !links.add(link)) {
+                throw new IllegalArgumentException("Invalid or duplicate topic path for " + topic);
+            }
+            var matches = stories.stream()
+                    .filter(s -> s.get("tags").valueStream().anyMatch(t -> t.asText().equals(topic))).toList();
+            topics.addObject().put("label", topic).put("link", link).put("total", matches.size());
+            if (!matches.isEmpty() && examples.size() < 3) {
+                examples.add(topic);
+            }
+            listing(section(topic, link), matches);
+        }
+        var alternatives = ListFormat.getInstance(Locale.US, ListFormat.Type.OR, ListFormat.Style.FULL);
+        home.put("hint", examples.isEmpty() ? "No briefs yet." : "Try " + alternatives.format(examples) + ".");
+        listing(home, stories);
+        listing(section("Archive", "archive/"), stories);
+        var sources = section("Sources", "sources/");
+        directory(sources.putArray("directory"), Feeds.sources());
+        sectionPage(sources, "sources");
+        var about = section("How a story makes the morning edition", "about/");
+        about.put("description", "Follow a brief through IBM Bob Shell, Markdown and Quarkus Roq to GitHub Pages,"
+                + " and see why two opposite headlines can pass the same checks.");
+        sectionPage(about, "about");
+        sectionPage(section("Page not found", "404.html").put("no-index-all", true), "missing");
+
+        var credits = Newsroom.JSON.createObjectNode();
+        for (var story : stories) {
+            String path = story.get("path").asText();
+            String link = path.substring(1);
+            var data = Newsroom.JSON.createObjectNode().put("layout", "brief").put("author", BRAND)
+                    .put("link", link).put("title", story.get("title").asText())
+                    .put("date", story.get("date").asText().substring(0, 19).replace('T', ' ') + " +0000")
+                    .put("description", story.get("body").asText().replace("`", ""));
+            data.set("tags", story.get("tags"));
+            data.set("story", article(story));
+            data.set("edition", dateline(story.get("edition").asText()));
+            page(link.substring(0, link.length() - 1) + ".md", data, "\n" + story.get("body").asText());
+            credits.set(path, credit(story));
+        }
+        page("search-meta.json", null, Newsroom.JSON.writeValueAsString(credits));
+        page("search-index.json", null, "{#include fm/search-index.json /}");
+        page("sitemap.xml", null, "{#include fm/sitemap.xml /}");
+        page("rss.xml", null, rss(stories));
+        prune();
+        System.out.println("Prepared " + stories.size() + " briefs at " + Newsroom.origin() + Newsroom.base());
+    }
+
+    private static ObjectNode section(String title, String link) {
+        return Newsroom.JSON.createObjectNode().put("layout", "shell").put("name", BRAND).put("author", BRAND)
+                .put("title", title).put("link", link).put("description", DESCRIPTION).put("search", false);
+    }
+
+    private void sectionPage(ObjectNode data, String partial) throws IOException {
+        String link = data.get("link").asText();
+        String file = link.equals("/") ? "index.html" : link.replaceFirst("/$", ".html");
+        page(file, data, "{#include partials/" + partial + " /}");
+    }
+
+    private void listing(ObjectNode data, List<ObjectNode> stories) throws IOException {
+        String link = data.get("link").asText();
+        var groups = new LinkedHashMap<String, List<ObjectNode>>();
+        for (var story : stories) {
+            groups.computeIfAbsent(story.get("edition").asText(), k -> new ArrayList<>()).add(story);
+        }
+        var editions = data.putArray("editions");
+        for (var group : groups.entrySet()) {
+            if (link.equals("/") && editions.size() == 6) {
+                break;
+            }
+            var edition = dateline(group.getKey());
+            var items = group.getValue();
+            if (editions.isEmpty() && !link.equals("archive/")) {
+                fullEdition(edition, items);
+            } else {
+                var headlines = edition.putArray("headlines");
+                for (var item : items) {
+                    headlines.add(headline(item));
+                }
+            }
+            editions.add(edition);
+        }
+        sectionPage(data.put("hasEditions", !editions.isEmpty()), "editions");
+    }
+
+    private static void fullEdition(ObjectNode edition, List<ObjectNode> items) {
+        edition.put("total", items.size());
+        var rows = edition.putArray("rows");
+        int first = items.size() == 2 || items.size() == 5 ? 2 : 1;
+        var row = rows.addObject().put("columns", first).putArray("articles");
+        for (var item : items) {
+            if (rows.size() == 1 && row.size() == first) {
+                row = rows.addObject().put("columns", items.size() - first).putArray("articles");
+            }
+            var article = article(item);
+            // Only backtick-delimited inline code is accepted by the editorial validator.
+            var parts = article.putArray("parts");
+            for (String part : item.get("body").asText().split("`")) {
+                boolean code = parts.size() % 2 == 1;
+                parts.addObject().put("text", part).put("code", code);
+            }
+            row.add(article);
+            if (item.has("related")) {
+                edition.set("related", item.get("related"));
+            }
+        }
+    }
+
+    private static ObjectNode headline(ObjectNode story) {
+        String link = story.get("path").asText().substring(1);
+        return Newsroom.JSON.createObjectNode().put("title", story.get("title").asText())
+                .put("link", link).put("publisher", publisher(story));
+    }
+
+    private static ObjectNode article(ObjectNode story) {
+        String published = story.get("published").asText();
+        var data = headline(story).put("published", published).put("url", story.get("url").asText())
+                .put("sourceDate", SHORT.format(Instant.parse(published).atOffset(ZoneOffset.UTC)))
+                .put("hn", story.get("kind").asText().equals("hn"))
+                .put("longTitle", story.get("title").asText().length() > 80);
+        String link = data.get("link").asText();
+        data.put("slug", link.substring("briefs/".length(), link.length() - 1));
+        data.set("tags", story.get("tags"));
+        if (story.has("related")) {
+            data.set("related", story.get("related"));
+        }
+        return data;
+    }
+
+    private static String publisher(ObjectNode story) {
+        String host = URI.create(story.get("url").asText()).getHost().toLowerCase(Locale.ROOT);
+        return PUBLISHERS.getOrDefault(host, story.get("publisher").asText());
+    }
+
+    private static String morning(String id) {
+        return id.endsWith("-berlin") ? "Berlin morning" : "Pacific morning";
+    }
+
+    private static ObjectNode dateline(String id) {
+        var day = LocalDate.parse(id.substring(0, 10));
+        return Newsroom.JSON.createObjectNode().put("id", id).put("day", day.toString())
+                .put("fullDate", FULL.format(day)).put("morning", morning(id));
+    }
+
+    static ObjectNode credit(ObjectNode story) {
+        String id = story.get("edition").asText();
+        String day = SHORT.format(LocalDate.parse(id.substring(0, 10)));
+        return Newsroom.JSON.createObjectNode().put("publisher", publisher(story)).put("edition", day + " · " + morning(id));
+    }
+
+    private static void directory(ArrayNode directory, List<ObjectNode> sources) {
+        for (var kind : List.of(Map.entry("feed", "Project and community feeds"),
+                Map.entry("substack", "Substack publications"), Map.entry("hn", "Discovery"),
+                Map.entry("related", "Related reading"))) {
+            var rows = Newsroom.JSON.createArrayNode();
+            for (var source : sources) {
+                if (kind.getKey().equals(source.get("kind").asText()) && source.path("enabled").asBoolean(true)) {
+                    String url = source.get("url").asText();
+                    String host = URI.create(url).getHost().toLowerCase(Locale.ROOT);
+                    String label = PUBLISHERS.getOrDefault(host, host.replaceFirst("^www\\.", ""));
+                    rows.addObject().put("host", host).put("url", url).put("label", source.path("publisher").asText(label));
+                }
+            }
+            if (!rows.isEmpty()) {
+                directory.addObject().put("heading", kind.getValue()).set("sources", rows);
+            }
+        }
+    }
+
+    static String rss(List<ObjectNode> stories) throws XMLStreamException {
+        var buffer = new StringWriter();
+        var xml = XMLOutputFactory.newFactory().createXMLStreamWriter(buffer);
+        String home = Newsroom.origin() + Newsroom.base();
+        xml.writeStartDocument("UTF-8", "1.0");
+        xml.writeStartElement("rss");
+        xml.writeAttribute("version", "2.0");
+        xml.writeStartElement("channel");
+        element(xml, "title", BRAND);
+        element(xml, "link", home);
+        element(xml, "description", "Java, Quarkus and applied AI for developers. Drafted with IBM Bob Shell.");
+        element(xml, "language", "en");
+        for (var story : stories.stream().limit(40).toList()) {
+            String link = home + story.get("path").asText().substring(1);
+            xml.writeStartElement("item");
+            element(xml, "title", story.get("title").asText());
+            element(xml, "link", link);
+            element(xml, "guid", link);
+            element(xml, "pubDate", RSS_DATE.format(Instant.parse(story.get("date").asText())));
+            element(xml, "description", story.get("body").asText().replace("`", "") + " — "
+                    + story.get("publisher").asText() + " · " + story.get("url").asText());
+            for (var tag : story.get("tags")) {
+                element(xml, "category", tag.asText());
+            }
+            xml.writeEndElement();
+        }
+        xml.writeEndElement();
+        xml.writeEndElement();
+        xml.writeEndDocument();
+        xml.close();
+        return buffer.toString().replace("{", "&#123;");
+    }
+
+    private static void element(XMLStreamWriter xml, String name, String value) throws XMLStreamException {
+        xml.writeStartElement(name);
+        xml.writeCharacters(value);
+        xml.writeEndElement();
+    }
+
+    private void page(String file, ObjectNode data, String body) throws IOException {
+        Path path = Path.of("content", file);
+        Files.createDirectories(path.getParent());
+        String header = data == null ? "" : "---\n" + Newsroom.YAML.writeValueAsString(data) + "---\n";
+        Files.writeString(path, header + body + "\n");
+        generated.add(file);
+    }
+
+    private void prune() throws IOException {
+        Path manifest = Path.of("target/generated-pages.json");
+        if (Files.exists(manifest)) {
+            for (JsonNode old : Newsroom.JSON.readTree(manifest.toFile())) {
+                String name = old.asText();
+                if (!generated.contains(name) && name.matches("(briefs/[a-z0-9-]+\\.md|topics/[a-z0-9-]+\\.html)")) {
+                    Files.deleteIfExists(Path.of("content", name));
+                }
+            }
+        }
+        Files.createDirectories(manifest.getParent());
+        Newsroom.JSON.writeValue(manifest.toFile(), generated);
+    }
+}

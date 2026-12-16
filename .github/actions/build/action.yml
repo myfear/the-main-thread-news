@@ -1,16 +1,14 @@
 name: Build and verify the edition
-description: Export Roq for the selected Pages URL and verify the static output
+description: Prepare Roq inputs, export static pages and verify the output
 runs:
   using: composite
   steps:
-    - uses: actions/setup-java@b843ebf9b913146b38da2eaa7aeddf76074ae1ad # v6.1.0
-      with:
-        distribution: temurin
-        java-version: '25'
-        cache: maven
-    - name: Export with Maven from the hosted runner
-      run: |
-        npm run prepare-site
-        mvn --batch-mode --no-transfer-progress verify
-        npm run check-site
+    - name: Prepare content for Qute
       shell: bash
+      run: jbang newsroom/Newsroom.java prepare
+    - name: Export Roq using the runner's Maven
+      shell: bash
+      run: mvn --batch-mode --no-transfer-progress verify
+    - name: Verify the static site against saved briefs
+      shell: bash
+      run: jbang newsroom/Newsroom.java verify

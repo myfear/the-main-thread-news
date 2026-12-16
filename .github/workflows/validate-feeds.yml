@@ -2,9 +2,17 @@ name: Check live feeds
 on:
   push:
     branches: [main]
-    paths: ['config/**', 'scripts/collect.mjs', 'scripts/fetch.mjs', '.github/workflows/validate-feeds.yml']
+    paths:
+      - 'config/**'
+      - 'newsroom/**'
+      - '.github/actions/jbang/**'
+      - '.github/workflows/validate-feeds.yml'
   pull_request:
-    paths: ['config/**', 'scripts/collect.mjs', 'scripts/fetch.mjs']
+    paths:
+      - 'config/**'
+      - 'newsroom/**'
+      - '.github/actions/jbang/**'
+      - '.github/workflows/validate-feeds.yml'
   workflow_dispatch:
 permissions:
   contents: read
@@ -17,9 +25,6 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
-        with:
-          node-version: '24'
-          package-manager-cache: false
-      - run: npm ci --ignore-scripts
-      - run: npm run feeds
+      - uses: ./.github/actions/jbang
+      - name: Check configured publishers and discovery
+        run: jbang newsroom/Newsroom.java feeds

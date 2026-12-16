@@ -1,0 +1,16 @@
+<section id="search-panel" role="search" aria-label="Search news" data-base="{=site.data.root}" hidden>
+  <label for="query">Search all briefs</label>
+  <div class="field">{#include partials/icon name='search' /}<input id="query" type="search" maxlength="120" autocomplete="off" placeholder="Topic, publisher or keyword">
+    <button id="close" aria-label="Close search">Close</button></div>
+  {#for topic in site.data.topics}
+    {#if topic.total > 0}
+      <a class="topic-match" data-topic="{=topic.label}" href="{=site.data.root}{=topic.link}" hidden>{=topic.label} · {=topic.total} brief{#if topic.total != 1}s{/if} <span>View topic</span>{#include partials/icon name='arrow' /}</a>
+    {#else}
+      <p data-topic="{=topic.label}" hidden>No briefs tagged {=topic.label} yet.</p>
+    {/if}
+  {/for}
+  <p id="status" role="status">{=site.data.hint}</p>
+  <div class="recovery" hidden><button type="button" id="retry">Try again</button><a href="{=site.data.root}archive/">Browse the archive</a></div>
+  <ul id="results"></ul>
+  <details id="partial" hidden><summary></summary><ul></ul></details>
+</section>

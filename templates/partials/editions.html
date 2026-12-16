@@ -1,0 +1,64 @@
+{#let root=site.data.root home=page.data.link.equals('/') archive=page.data.link.equals('archive/')}
+<h1 class="{#if home}sr{#else}title{/if}">{=page.title}</h1>
+{#for edition in page.data.editions}
+  {#if edition.rows??}
+    <section class="edition" id="edition-{=edition.id}">
+      <div class="edition-head">
+        <h2 class="dateline">{#include partials/dateline edition=edition /}</h2>
+        <div class="edition-tools">
+          {#if edition.total > 1}
+            <details class="headlines">
+              <summary>{=edition.total} headlines</summary>
+              <ul>
+                {#for row in edition.rows}
+                  {#for headline in row.articles}
+                    <li><a href="#{=headline.slug}">{=headline.title}</a></li>
+                  {/for}
+                {/for}
+              </ul>
+            </details>
+          {/if}
+          <a href="{=root}about/#review">Drafted with IBM Bob Shell</a>
+        </div>
+      </div>
+      {#for row in edition.rows}
+        <div class="row cols-{=row.columns}{#if row_isFirst} lead{/if}">
+          {#for story in row.articles}
+            <article id="{=story.slug}">
+              <h3{#if story.longTitle} class="long"{/if}><a href="{=root}{=story.link}">{=story.title}</a></h3>
+              {#include partials/byline story=story /}
+              <p>{#for part in story.parts}{#if part.code}<code>{=part.text}</code>{#else}{=part.text}{/if}{/for}</p>
+              {#include partials/tags story=story /}
+            </article>
+          {/for}
+        </div>
+      {/for}
+      {#if edition.related??}
+        {#include partials/related item=edition.related /}
+      {/if}
+    </section>
+  {#else}
+    <section class="listing" id="edition-{=edition.id}">
+      <h2 class="dateline">{#include partials/dateline edition=edition /}</h2>
+      <ul>
+        {#for item in edition.headlines}
+          <li><a href="{=root}{=item.link}">{=item.title}</a><span>{=item.publisher}</span></li>
+        {/for}
+      </ul>
+    </section>
+  {/if}
+{#else}
+  <div class="prose empty">
+    <h2>{#if home}Java, the JVM and applied AI{#else}No briefs yet{/if}</h2>
+    {#if home || archive}
+      <p>The first edition is in preparation. Follow the <a href="{=root}rss.xml">RSS feed</a> for new briefs.</p>
+    {#else}
+      <p>There are no {=page.title} briefs yet. <a href="{=root}">See the latest edition</a>.</p>
+    {/if}
+    <p><a href="{=root}sources/">Browse our sources</a></p>
+  </div>
+{/for}
+{#if !archive && page.data.hasEditions}
+  <a class="end-link" href="{=root}archive/">Browse the archive {#include partials/icon name='arrow' /}</a>
+{/if}
+{/let}
