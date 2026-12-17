@@ -65,7 +65,7 @@ To test a project URL, export `SITE_URL=https://myfear.github.io` and `QUARKUS_H
 
 ### Check the newsroom
 
-- Run `jbang newsroom/Plan.java` to see the latest completed slot. Pass an ID such as `2026-12-16-berlin` to check a particular edition. Planning reads the clock and the edition directory without contacting any publisher or editor.
+- Run `jbang newsroom/Plan.java` to see the latest cutoff. Pass an ID such as `2026-12-16-berlin` to check a particular edition. Run `GITHUB_EVENT_NAME=schedule jbang newsroom/Plan.java` to preview automatic catch-up. Planning reads the clock and the edition directory without contacting any publisher or editor.
 - Run `jbang newsroom/Checks.java` for offline tests of the planner, collector, ranking, editor output, atomic saves and saved URL fingerprints.
 - Run `jbang newsroom/Newsroom.java feeds` to check the live sources without calling Bob.
 - After `prepare`, optionally run `node --test tests/brief-search.test.mjs` with Node.js 24 or newer to exercise browser search locally. It uses the same Lunr 2.3.9 file that JBang extracts from the pinned Maven artifact. There is no npm install for site builds or tests.
@@ -89,7 +89,7 @@ Review the original links, dates, wording, version numbers, omissions, duplicati
 
 ## How an edition works
 
-1. [Plan](newsroom/Plan.java) resolves one Berlin or Pacific cutoff. An existing edition ends the run before dependency restoration, collection or editing. Production includes the 12 hours before the previous cutoff to catch late feeds.
+1. [Plan](newsroom/Plan.java) checks the latest cutoff for each region on scheduled runs. Manual runs select a single edition. If all selected editions already exist, the workflow stops before restoring dependencies, collecting sources or calling Bob. Production includes the 12 hours before each preceding cutoff to catch late feeds.
 2. [Collect](newsroom/Feeds.java) reads RSS, Atom and [HN Algolia](https://hn.algolia.com/api) with four concurrent workers. HN dates are submission dates. The [HTTP client](newsroom/Fetch.java) checks public HTTPS addresses at connection time and after redirects. It limits response sizes and download time. The parser rejects DTDs and entity declarations. If every primary source fails, the run stops.
 3. [Rank](newsroom/Ranking.java) combines topic weights, freshness and HN points. Fingerprints in each brief identify repeated links, releases and translated issues. The first pass selects up to 15 articles for enrichment. The second drops incomplete and paid previews. Only the runner's private temporary file holds the shortlist between steps.
 4. [Edit](newsroom/Editorial.java) gives Bob the [prompt](prompts/bob-news-editor.md), opaque IDs and plain text in a temporary workspace. Java checks the proof passage, vocabulary overlap, copied text, safe Markdown, source IDs, 45–80 words, a maximum of five briefs and at most two HN links. Java supplies URLs and dates. These checks cannot guarantee factual accuracy.
@@ -103,9 +103,17 @@ Project-owned workflow code uses Java and Bash. Two exceptions allow vendor Java
 - Set the Actions secret `BOB_API_KEY` in the repository. Rotate it before expiry. No GitHub App key is required.
 - Set `RSS2JSON_API_KEY` and `NEWS_FEED_CACHE_KEY` as separate repository Actions secrets. Use a random 32-byte key encoded as 64 hexadecimal characters for the cache. Only the refresh step receives the provider key. Rotating the cache key makes old snapshots unreadable until the next refresh.
 - Select **GitHub Actions** as the Pages source. Keep repository variable `NEWS_ENABLED` at `false` until the pilot is approved. To start publication, set it to `true` and run **Morning editions** on main or wait for the next scheduled slot.
-- [The schedule](.github/workflows/newsroom.yml) runs daily at 07:13 Europe/Berlin and 07:17 America/Los_Angeles, including weekends. GitHub uses [local time zones](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#schedule). Delivery can be delayed. Pull request checks receive no Bob key.
-- The build checks the site before committing Markdown. A failed edit or build leaves the current site in place. The same run deploys only `target/roq` through the `github-pages` environment. If `main` advances, stale jobs stop. After a successful commit and failed deployment, dispatch a **new** run on `main` with **Rebuild existing editions only**. This skips collection and Bob. Manual text corrections should preserve the filename to keep links stable.
+- [Morning editions](.github/workflows/newsroom.yml) checks daily at 07:13 and 08:13 Europe/Berlin and at 07:17 and 08:17 America/Los_Angeles. GitHub uses [local time zones](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#schedule) and can delay or drop scheduled runs. The second check in each region keeps the original cutoff. Pull request checks receive no Bob key.
+- The build checks the site before committing Markdown. A failed build leaves the current site in place. The same run deploys only `target/roq` through the `github-pages` environment. If `main` advances, stale jobs stop. After a successful commit and failed deployment, dispatch a **new** run on `main` with **Rebuild existing editions only**. This skips collection and Bob. Manual text corrections should preserve the filename to keep links stable.
 - To pause, set `NEWS_ENABLED` to `false`. This stops new runs from editing or deploying. The last successful site stays online.
+
+### Recover a missed edition
+
+Each scheduled run checks the two most recent cutoffs, oldest first. For example, if the Berlin run starts after the Pacific cutoff, it prepares any missing Berlin briefs before collecting Pacific stories. Pacific can then exclude links already used in Berlin. The workflow builds the site once. If one edition fails, the other can still publish and the run reports the failure.
+
+An edition directory marks a completed cutoff. A successful collection with no candidates or a successful edit with no briefs saves only a `.empty` file in that directory. The site stays unchanged for that slot and later checks skip it. A failed slot remains eligible for retry, which can incur another editor charge.
+
+To recover an older gap, open **Actions → Morning editions → Run workflow** on `main`. Enter the exact edition ID, such as `2026-12-17-berlin`, and leave **Rebuild existing editions only** unchecked. A blank ID selects only the most recent cutoff.
 
 ### Custom domain
 

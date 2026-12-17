@@ -19,3 +19,4 @@ runs:
         ln -s "$RUNNER_TEMP/bob-shell/dist/bob.js" bob-shell/bob
         bob-shell/bob --version | grep -Fx 2.1.0
         echo "$RUNNER_TEMP/bob-shell" >> "$GITHUB_PATH"
+        echo "BOB_SHELL_READY=true" >> "$GITHUB_ENV"

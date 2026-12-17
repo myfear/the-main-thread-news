@@ -7,6 +7,7 @@ import java.nio.file.StandardOpenOption;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
+import java.util.List;
 import java.util.Map;
 
 /** Resolve the clock once, before fetching any feeds or installing an editor. */
@@ -50,6 +51,12 @@ public record Plan(String id, Instant until) {
         return latest(until.minusNanos(1));
     }
 
+    // At most one closed slot per region. Never replay an unbounded backlog after a pause.
+    List<Plan> pending(Path editions, boolean scheduled) {
+        var slots = scheduled ? List.of(previous(), this) : List.of(this);
+        return slots.stream().filter(slot -> Files.notExists(editions.resolve(slot.id))).toList();
+    }
+
     static void report(String variable, String text) throws IOException {
         String file = System.getenv(variable);
         if (file != null && !file.isBlank()) {
@@ -65,12 +72,21 @@ public record Plan(String id, Instant until) {
         if (args.length > 1) {
             throw new IllegalArgumentException("Usage: jbang newsroom/Plan.java [YYYY-MM-DD-berlin|YYYY-MM-DD-pacific]");
         }
-        Plan plan = resolve(args.length == 0 ? "" : args[0], Instant.now());
-        boolean collect = !Files.exists(Path.of("editions", plan.id));
-        output("edition", plan.id);
-        output("collect", collect);
-        String status = plan.id + (collect ? " closes at " + plan.until : " already generated");
-        report("GITHUB_STEP_SUMMARY", status);
-        System.out.println(status);
+        String requested = args.length == 0 ? "" : args[0];
+        Plan plan = resolve(requested, Instant.now());
+        boolean scheduled = requested.isEmpty() && "schedule".equals(System.getenv("GITHUB_EVENT_NAME"));
+        var pending = plan.pending(Path.of("editions"), scheduled);
+        output("collect", !pending.isEmpty());
+        if (pending.isEmpty()) {
+            String status = scheduled ? "Both recent editions are complete" : plan.id + " already generated";
+            report("GITHUB_STEP_SUMMARY", status);
+            System.out.println(status);
+        }
+        for (var slot : pending) {
+            output(slot.equals(plan) ? "edition" : "previous", slot.id);
+            String status = slot.id + " closes at " + slot.until;
+            report("GITHUB_STEP_SUMMARY", status);
+            System.out.println(status);
+        }
     }
 }

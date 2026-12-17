@@ -1,0 +1,65 @@
+name: Prepare one edition
+description: Collect and edit a single closed slot before the next one reads its history
+inputs:
+  edition:
+    description: Validated edition ID from Plan.java
+    required: true
+  feed-key:
+    description: Key for the daily feed snapshot
+    required: true
+  bob-key:
+    description: Editor key for the offline edit step
+    required: true
+outputs:
+  changed:
+    description: Whether there are new briefs to publish
+    value: ${{ steps.news.outcome == 'success' && steps.news.outputs.changed == 'true' }}
+runs:
+  using: composite
+  steps:
+    - name: Collect and rank public sources
+      id: shortlist
+      shell: bash
+      env:
+        EDITION: ${{ inputs.edition }}
+        USE_DAILY_FEEDS: 'true'
+        NEWS_FEED_CACHE_KEY: ${{ inputs.feed-key }}
+      run: jbang newsroom/Newsroom.java collect "$EDITION"
+    - uses: ./.github/actions/bob
+      if: steps.shortlist.outputs.ready == 'true' && env.BOB_SHELL_READY != 'true'
+    - name: Confirm main before spending Bobcoins
+      if: steps.shortlist.outputs.ready == 'true'
+      shell: bash
+      env:
+        GH_TOKEN: ${{ github.token }}
+      run: bash .github/check-main.sh
+    - name: Draft and validate briefs
+      if: steps.shortlist.outputs.ready == 'true'
+      id: news
+      shell: bash
+      env:
+        BOB_API_KEY: ${{ inputs.bob-key }}
+        EDITION: ${{ inputs.edition }}
+      run: jbang run --offline newsroom/Newsroom.java edit "$EDITION"
+    - name: Record a completed slot with no briefs
+      if: steps.shortlist.outputs.ready == 'false' || steps.news.outputs.changed == 'false'
+      shell: bash
+      env:
+        EDITION: ${{ inputs.edition }}
+      run: |
+        mkdir -p editions
+        mkdir "editions/$EDITION"
+        touch "editions/$EDITION/.empty"
+    - name: Discard any unconsumed shortlist
+      if: always()
+      shell: bash
+      run: rm -f -- "$RUNNER_TEMP/news-shortlist.json"
+    - name: Keep a failed save out of the next collection and site build
+      if: failure()
+      shell: bash
+      env:
+        EDITION: ${{ inputs.edition }}
+      run: |
+        if [[ -d "editions/$EDITION" ]]; then
+          mv "editions/$EDITION" "$RUNNER_TEMP/failed-$EDITION"
+        fi

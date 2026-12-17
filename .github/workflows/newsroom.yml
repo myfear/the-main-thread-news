@@ -1,9 +1,10 @@
 name: Morning editions
 on:
   schedule:
-    - cron: '13 7 * * *'
+    # A second check one hour later is a no-op for completed slots.
+    - cron: '13 7,8 * * *'
       timezone: Europe/Berlin
-    - cron: '17 7 * * *'
+    - cron: '17 7,8 * * *'
       timezone: America/Los_Angeles
   workflow_dispatch:
     inputs:
@@ -40,7 +41,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: bash .github/check-main.sh
       - uses: ./.github/actions/jbang
-      - name: Resolve the edition once
+      - name: Resolve closed editions once
         if: ${{ !inputs.rebuild }}
         id: plan
         env:
@@ -51,68 +52,78 @@ jobs:
         uses: ./.github/actions/checks
       - uses: ./.github/actions/daily-feeds
         if: steps.plan.outputs.collect == 'true'
-      - name: Collect and rank public sources
-        if: steps.plan.outputs.collect == 'true'
-        id: shortlist
-        env:
-          EDITION: ${{ steps.plan.outputs.edition }}
-          USE_DAILY_FEEDS: 'true'
-          NEWS_FEED_CACHE_KEY: ${{ secrets.NEWS_FEED_CACHE_KEY }}
-        run: jbang newsroom/Newsroom.java collect "$EDITION"
-      - uses: ./.github/actions/bob
-        if: steps.shortlist.outputs.ready == 'true'
-      - name: Confirm main before spending Bobcoins
-        if: steps.shortlist.outputs.ready == 'true'
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: bash .github/check-main.sh
-      - name: Draft and validate briefs
-        if: steps.shortlist.outputs.ready == 'true'
-        id: news
-        env:
-          BOB_API_KEY: ${{ secrets.BOB_API_KEY }}
-          EDITION: ${{ steps.plan.outputs.edition }}
-        run: jbang run --offline newsroom/Newsroom.java edit "$EDITION"
-      - name: Discard any unconsumed shortlist
-        if: always() && steps.plan.outputs.collect == 'true'
-        run: rm -f -- "$RUNNER_TEMP/news-shortlist.json"
+      # Each collection reads the preceding edition's Markdown for duplicate detection.
+      - name: Catch up the previous edition
+        id: previous
+        if: steps.plan.outputs.previous != ''
+        continue-on-error: true
+        uses: ./.github/actions/edition
+        with:
+          edition: ${{ steps.plan.outputs.previous }}
+          feed-key: ${{ secrets.NEWS_FEED_CACHE_KEY }}
+          bob-key: ${{ secrets.BOB_API_KEY }}
+      - name: Prepare the current or requested edition
+        id: current
+        if: steps.plan.outputs.edition != ''
+        continue-on-error: true
+        uses: ./.github/actions/edition
+        with:
+          edition: ${{ steps.plan.outputs.edition }}
+          feed-key: ${{ secrets.NEWS_FEED_CACHE_KEY }}
+          bob-key: ${{ secrets.BOB_API_KEY }}
       - id: pages
-        if: inputs.rebuild || steps.news.outputs.changed == 'true'
+        if: inputs.rebuild || steps.previous.outputs.changed == 'true' || steps.current.outputs.changed == 'true'
         uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
       - uses: ./.github/actions/build
-        if: inputs.rebuild || steps.news.outputs.changed == 'true'
+        if: steps.pages.outcome == 'success'
         env:
           SITE_URL: ${{ steps.pages.outputs.origin }}
           QUARKUS_HTTP_ROOT_PATH: ${{ steps.pages.outputs.base_path || '/' }}
-      - name: Save validated Markdown
-        if: steps.news.outputs.changed == 'true'
+      - name: Save completed editions
+        if: steps.previous.outcome == 'success' || steps.current.outcome == 'success'
         env:
           GH_TOKEN: ${{ github.token }}
-          EDITION: ${{ steps.plan.outputs.edition }}
+          PREVIOUS: ${{ steps.previous.outcome == 'success' && steps.plan.outputs.previous || '' }}
+          CURRENT: ${{ steps.current.outcome == 'success' && steps.plan.outputs.edition || '' }}
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -- "editions/$EDITION/"
-          git commit -m "Publish $EDITION"
+          for edition in "$PREVIOUS" "$CURRENT"; do
+            if [[ -z "$edition" ]]; then continue; fi
+            git add -- "editions/$edition/"
+            if [[ -f "editions/$edition/.empty" ]]; then
+              git commit -m "Record $edition with no briefs"
+            else
+              git commit -m "Publish $edition"
+            fi
+          done
           git -c credential.helper= -c 'credential.helper=!gh auth git-credential' push origin HEAD:main
       - name: Confirm the exported revision before upload
         id: revision
-        if: inputs.rebuild || steps.news.outputs.changed == 'true'
+        if: steps.pages.outcome == 'success'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           bash .github/check-main.sh
           echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
       - id: upload
-        if: inputs.rebuild || steps.news.outputs.changed == 'true'
+        if: steps.pages.outcome == 'success'
         uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
         with:
           path: target/roq
           retention-days: 1
+      - name: Report failed editions after preserving successful ones
+        if: steps.previous.outcome == 'failure' || steps.current.outcome == 'failure'
+        env:
+          PREVIOUS: ${{ steps.previous.outcome == 'failure' && steps.plan.outputs.previous || '' }}
+          CURRENT: ${{ steps.current.outcome == 'failure' && steps.plan.outputs.edition || '' }}
+        run: |
+          echo "::error::Failed to prepare $PREVIOUS $CURRENT. Check the edition steps above."
+          exit 1
 
   publish:
     needs: edition
-    if: needs.edition.outputs.deploy == 'true'
+    if: ${{ !cancelled() && needs.edition.outputs.deploy == 'true' }}
     permissions:
       contents: read
       pages: write

@@ -35,6 +35,36 @@ public class Checks {
         System.out.println("Edition planning passed");
     }
 
+    private static void catchUp() throws Exception {
+        var root = Files.createTempDirectory("edition-planning-");
+        try {
+            var berlin = Plan.slot("2026-12-17-berlin");
+            var pacific = Plan.slot("2026-12-17-pacific");
+            var delayed = Plan.resolve("", pacific.until().plusSeconds(3600));
+            check(delayed.pending(root, true).equals(List.of(berlin, pacific)),
+                    "A late Berlin trigger must collect Berlin before Pacific");
+            check(delayed.pending(root, false).equals(List.of(pacific)), "Manual runs select one edition");
+            check(berlin.pending(root, true).equals(List.of(Plan.slot("2026-12-16-pacific"), berlin)),
+                    "A morning run recovers yesterday's Pacific edition");
+            var spring = Plan.slot("2026-03-29-berlin");
+            check(spring.pending(root, true).equals(List.of(Plan.slot("2026-03-28-pacific"), spring)),
+                    "Catch-up follows local cutoffs across daylight saving time");
+
+            var current = Files.createDirectory(root.resolve(pacific.id()));
+            check(delayed.pending(root, true).equals(List.of(berlin)), "Recover a gap even after Pacific is saved");
+            check(delayed.pending(root, false).isEmpty(), "Manual duplicate skips without backfilling");
+            Files.delete(current);
+            Files.createFile(Files.createDirectory(root.resolve(berlin.id())).resolve(".empty"));
+            check(Stories.read(root).isEmpty(), "An empty edition must not add stories to the site");
+            check(delayed.pending(root, true).equals(List.of(pacific)), "An empty edition is complete");
+            Files.createDirectory(current);
+            check(delayed.pending(root, true).isEmpty(), "Repeated schedules have no work");
+        } finally {
+            Editorial.deleteTree(root);
+        }
+        System.out.println("Scheduled catch-up and manual selection passed");
+    }
+
     private static void fixture() throws Exception {
         if (!"Validate newsroom".equals(System.getenv("GITHUB_WORKFLOW"))) {
             throw new IllegalStateException("Only for the validation checkout");
@@ -61,6 +91,7 @@ public class Checks {
 
     public static void main(String[] args) throws Exception {
         plan();
+        catchUp();
         FeedTests.run();
         System.out.println("Source registry, transport, feed parsing, discovery and concurrency passed");
         EditorialTests.run();
