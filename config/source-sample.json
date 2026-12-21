@@ -1,5 +1,5 @@
 {
-  "until" : "2026-12-21T14:55:34.382799Z",
+  "until" : "2026-12-21T15:17:00Z",
   "feeds" : {
     "https://quarkus.io/feed.xml" : {
       "topics" : {
@@ -55,11 +55,11 @@
     },
     "https://blog.jetbrains.com/idea/feed/" : {
       "topics" : {
-        "Java" : 9,
+        "Java" : 8,
         "Agents" : 4
       },
-      "entries" : 12,
-      "matched" : 11
+      "entries" : 11,
+      "matched" : 10
     },
     "https://www.morling.dev/index.xml" : {
       "topics" : {
