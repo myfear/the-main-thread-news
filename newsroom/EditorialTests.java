@@ -207,9 +207,14 @@ final class EditorialTests {
         var brief = brief(item);
         for (var invalid : List.of(brief.deepCopy().put("id", 9), brief.deepCopy().put("id", "s-unknown"),
                 brief.deepCopy().put("proof", "Quotation from a different source document"),
+                brief.deepCopy().put("proof", PROOF.replace("test ", "")),
+                brief.deepCopy().put("proof", PROOF.replace("describes", "explains")),
                 brief.deepCopy().put("url", "https://other.example"), brief.deepCopy().put("body", "Too short"))) {
             reject(() -> Editorial.select(edition(invalid), List.of(item)));
         }
+        var other = candidate().put("url", "https://example.org/other").put("text", "Another article explains the Quarkus test runner");
+        var wrongSource = brief.deepCopy().put("proof", other.get("text").asText());
+        reject(() -> Editorial.select(edition(wrongSource), List.of(item, other)));
         for (String unsafe : List.of(" <iframe>", " {=site.url}", " [source](https://other.example)", "  ", "\nNext line",
                 " `unmatched", " as an AI", " more".repeat(80))) {
             reject(() -> Editorial.select(edition(brief.deepCopy().put("body", BODY + unsafe)), List.of(item)));

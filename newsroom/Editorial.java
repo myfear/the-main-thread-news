@@ -158,8 +158,9 @@ final class Editorial {
                         }
                         return null;
                     });
-                    if (!process.waitFor(4, TimeUnit.MINUTES)) {
-                        throw new IOException("Bob did not complete within four minutes");
+                    int timeoutMinutes = 6;
+                    if (!process.waitFor(timeoutMinutes, TimeUnit.MINUTES)) {
+                        throw new IOException("Bob did not complete within " + timeoutMinutes + " minutes");
                     }
                     var result = parseResult(process.exitValue(), stdout.get(), stderr.get(), apiKey);
                     stdin.get();
