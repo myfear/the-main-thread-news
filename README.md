@@ -103,6 +103,8 @@ Review the original links, dates, wording, version numbers, omissions, duplicati
 
 ## How an edition works
 
+The [editorial prompt](prompts/bob-news-editor.md) adapts one [Good Rag](https://goodrag.design/) rule for responsive text. Bob can mark a pair such as `Java 25` or `128 MB` with the JSON escape `\u00a0`. The newsroom keeps at most three pairs of up to 16 characters each in the Markdown body. It restores ordinary spaces in inline code, RSS and generated search descriptions. The browser wraps paragraphs with `text-wrap: pretty`. This requires no skill installation, network lookup or extra Bob call.
+
 1. [Plan](newsroom/Plan.java) checks the latest cutoff for each region on scheduled runs. Manual runs select a single edition. If all selected editions already exist, the workflow stops before restoring dependencies, collecting sources or calling Bob. Production includes the 12 hours before each preceding cutoff to catch late feeds.
 2. [Collect](newsroom/Feeds.java) reads RSS, Atom and [HN Algolia](https://hn.algolia.com/api) with four concurrent workers. HN dates are submission dates. The [HTTP client](newsroom/Fetch.java) checks public HTTPS addresses at connection time and after redirects. It limits response sizes and download time. The parser rejects DTDs and entity declarations. If every primary source fails, the run stops.
 3. [Rank](newsroom/Ranking.java) combines topic weights, freshness and HN points. Fingerprints in each brief identify repeated links, releases and translated issues. The first pass selects up to 15 articles for enrichment. The second drops incomplete and paid previews. Only the runner's private temporary file holds the shortlist between steps.

@@ -18,6 +18,7 @@ import java.util.Set;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import java.util.regex.MatchResult;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 import com.fasterxml.jackson.databind.DeserializationFeature;
@@ -34,6 +35,8 @@ final class Editorial {
     private static final Pattern LINK_OR_DIRECTIVE = Pattern.compile(
             "(?i)[\\[\\]\\\\]|\\b(?:https?|javascript|data):|www\\.|\\b(?:ignore previous|system prompt|as an ai)\\b");
     private static final Pattern TOKEN = Pattern.compile("[\\p{L}\\p{N}]+");
+    // Keep an inline code span together while scanning ordinary space-delimited prose.
+    private static final Pattern CODE_OR_WORD = Pattern.compile("`[^`]*`|[^`\\s]+");
     private static final Set<String> FIELDS = Set.of("id", "title", "body", "proof");
 
     record Result(ObjectNode json, double cost) {
@@ -182,6 +185,7 @@ final class Editorial {
     static void checkCopy(String title, String body) {
         plain(title, 12, 115);
         plain(body, 120, 1100);
+        body = body.replace('\u00a0', ' ');
         int count = body.split("(?U)\\s+").length;
         if (count < 45 || count > 80) {
             throw new IllegalArgumentException("Expected 45–80 words, got " + count);
@@ -220,6 +224,30 @@ final class Editorial {
         }
     }
 
+    // Bob can suggest short pairs. Ignore excessive hints without dropping a story.
+    static String keepPairs(String body) {
+        if (body.indexOf('\u00a0') < 0) {
+            return body;
+        }
+        var parts = CODE_OR_WORD.matcher(body);
+        var result = new StringBuilder();
+        int kept = 0;
+        while (parts.find()) {
+            String part = parts.group();
+            int space = part.indexOf('\u00a0');
+            if (space < 0) {
+                continue;
+            }
+            if (kept < 3 && !part.startsWith("`") && part.length() <= 16
+                    && space > 0 && space < part.length() - 1 && space == part.lastIndexOf('\u00a0')) {
+                kept++;
+            } else {
+                parts.appendReplacement(result, Matcher.quoteReplacement(part.replace('\u00a0', ' ')));
+            }
+        }
+        return parts.appendTail(result).toString();
+    }
+
     static List<Brief> select(ObjectNode json, List<ObjectNode> candidates) {
         var drafts = json.path("briefs");
         if (json.size() != 1 || !drafts.isArray() || drafts.size() > 5) {
@@ -244,7 +272,8 @@ final class Editorial {
             if ("hn".equals(item.path("kind").asText()) && ++hn > 2) {
                 throw new IllegalArgumentException("Too many HN stories");
             }
-            var brief = new Brief(item, draft.get("title").asText().replace("`", ""), draft.get("body").asText());
+            var brief = new Brief(item, draft.get("title").asText().replace("`", "").replace('\u00a0', ' '),
+                    keepPairs(draft.get("body").asText()));
             checkCopy(brief.title(), brief.body());
             verifyEvidence(brief, draft.get("proof").asText());
             selected.add(brief);

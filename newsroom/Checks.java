@@ -75,7 +75,7 @@ public class Checks {
         }
         String title = "Check search and Markdown rendering in a sample Java brief";
         String proof = "Search and Markdown rendering in Java";
-        String body = "This synthetic brief lets the offline test check the Java topic index, the morning edition "
+        String body = "This synthetic brief lets the offline test check the Java\u00a025 topic index, the morning edition "
                 + "and the archive. Open the permanent link and look for the word `java` in an inline code element. "
                 + "A separate check verifies that the RSS item and sitemap point to the same page.";
         var item = Newsroom.JSON.createObjectNode().put("id", "fixture").put("kind", "feed").put("title", title)
@@ -94,6 +94,8 @@ public class Checks {
         var brief = Newsroom.JSON.createObjectNode().put("title", "Java clients gain a configuration method")
                 .put("body", lead + " Other clients are unchanged.");
         check(Site.description(brief).equals(lead.replace("`", "")), "Use the intact opening sentence");
+        brief.put("body", lead.replace("Library ", "Library\u00a0"));
+        check(Site.description(brief).equals(lead.replace("`", "")), "Keep wrapping hints out of search previews");
         brief.put("body", "A long sentence with " + "many words ".repeat(20) + "and an important condition.");
         check(Site.description(brief).equals(brief.get("title").asText()), "Never truncate a condition");
         brief.put("description", "A custom summary takes precedence over the generated description.");

@@ -145,11 +145,15 @@ final class Site {
                 .put("searchTitle", title + " | " + BRAND);
     }
 
+    private static String plainBody(ObjectNode story) {
+        return story.get("body").asText().replace("`", "").replace('\u00a0', ' ');
+    }
+
     static String description(ObjectNode story) {
         if (story.has("description")) {
             return story.get("description").asText();
         }
-        String text = story.get("body").asText().replace("`", "");
+        String text = plainBody(story);
         String lead = text.split("(?<=[.!?])\\s+(?=[A-Z0-9])", 2)[0];
         // Never clip a technical identifier or drop a condition halfway through a sentence.
         return lead.length() >= 40 && lead.length() <= 180 ? lead : story.get("title").asText();
@@ -328,7 +332,7 @@ final class Site {
             element(xml, "link", link);
             element(xml, "guid", link);
             element(xml, "pubDate", RSS_DATE.format(Instant.parse(story.get("date").asText())));
-            element(xml, "description", story.get("body").asText().replace("`", "") + " — "
+            element(xml, "description", plainBody(story) + " — "
                     + story.get("publisher").asText() + " · " + story.get("url").asText());
             for (var tag : story.get("tags")) {
                 element(xml, "category", tag.asText());

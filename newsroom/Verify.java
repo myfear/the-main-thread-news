@@ -202,7 +202,7 @@ final class Verify {
                 if (full) {
                     var article = articles.get(i);
                     byline(article, story);
-                    require(one(article, "p").text().equals(story.get("body").asText().replace("`", "")),
+                    require(one(article, "p").wholeText().equals(story.get("body").asText().replace("`", "")),
                             "Wrong inline brief " + relative(story));
                     if (expected.size() > 1) {
                         var jumps = section.select("details a");
@@ -275,6 +275,7 @@ final class Verify {
         one(about, "main #review");
         one(about, "main #daily-feeds");
         one(about, "main #drafting");
+        one(about, "main #good-rag a[href='https://goodrag.design/']");
         one(about, "main #current-build");
         require(one(about, "main img.newsroom").attr("src").equals(base + "newsroom.svg"),
                 "Missing newsroom illustration");
@@ -343,9 +344,11 @@ final class Verify {
                     && one(page, "main .dateline").attr("href").equals(base + "archive/#edition-" + story.get("edition").asText()),
                     "Wrong headline or archive link " + link);
             byline(one(page, "main article"), story);
-            require(one(page, "article .body p").text().equals(story.get("body").asText().replace("`", "")),
+            require(one(page, "article .body p").wholeText().equals(story.get("body").asText().replace("`", "")),
                     "Rendered text differs from Markdown " + link);
             if (i < entries.getLength()) {
+                String plain = story.get("body").asText().replace("`", "").replace('\u00a0', ' ');
+                require(child(entries.item(i), "description").startsWith(plain + " — "), "Wrong RSS text " + link);
                 require(child(entries.item(i), "link").equals(link) && child(entries.item(i), "guid").equals(link),
                         "Wrong RSS link " + link);
             }
