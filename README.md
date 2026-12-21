@@ -67,6 +67,8 @@ Open [localhost](http://localhost:8000/). The [Qute layouts](templates/layouts) 
 
 Each topic has a heading and description in [topics.yml](config/topics.yml). Empty topics remain available in the navigation. They carry `noindex` and stay out of the sitemap until their first brief.
 
+The [tab icon](public/favicon.svg) uses the four threads from the masthead. The ICO fallback contains 16, 32 and 48 pixel versions. The Apple touch icon (180 pixels) and [manifest icons](public/site.webmanifest) (192 and 512 pixels) use square corners so the device can apply its own mask. All icons ship with the static site.
+
 Briefs can set `searchTitle` (12–75 characters) and `description` (40–180 characters) in Markdown front matter. Otherwise the generator uses the headline for the page title and a complete opening sentence for the description, falling back to the headline when the sentence is outside that range. Search indexes the full text. The visible headline, RSS entry and social title retain the original headline.
 
 The [layout](templates/layouts/shell.html) includes a [shared masthead image](public/images/og.png) for Open Graph and X cards. Briefs also carry `NewsArticle` JSON-LD with the edition date, publisher, full headline, source and permanent URL. The edition cutoff is a scheduling time. Only the day is used for publication. The verifier checks these fields, the feed address and the 1200 × 630 social image.

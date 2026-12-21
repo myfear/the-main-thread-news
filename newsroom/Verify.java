@@ -64,6 +64,26 @@ final class Verify {
         return story.get("path").asText().substring(1);
     }
 
+    private static void icons(Path root) throws Exception {
+        require(Files.mismatch(root.resolve("favicon.ico"), Path.of("public/favicon.ico")) == -1,
+                "The exported favicon differs from the News icon");
+        xml(root.resolve("favicon.svg"), "svg");
+        var manifest = Newsroom.JSON.readTree(root.resolve("site.webmanifest").toFile());
+        require(manifest.path("start_url").asText().equals("./"), "Manifest must open the site root");
+        for (int size : List.of(180, 192, 512)) {
+            String name = size == 180 ? "apple-touch-icon.png" : "icon-" + size + ".png";
+            var icon = ImageIO.read(root.resolve(name).toFile());
+            require(icon != null && icon.getWidth() == size && icon.getHeight() == size, "Wrong dimensions for " + name);
+            if (size != 180) {
+                var entry = manifest.path("icons").findParents("src").stream()
+                        .anyMatch(item -> name.equals(item.path("src").asText())
+                                && (size + "x" + size).equals(item.path("sizes").asText())
+                                && "image/png".equals(item.path("type").asText()));
+                require(entry, "Missing manifest icon " + name);
+            }
+        }
+    }
+
     private static void socialImage(Document page, String file, String image) {
         var head = page.head();
         require(one(head, "meta[property=og:image]").attr("content").equals(image)
@@ -109,6 +129,10 @@ final class Verify {
         require(page.select("iframe, object, embed, base").isEmpty(), "Unexpected embedded content in " + file);
         int expected = file.startsWith("briefs/") ? 1 : 0;
         String bundle = base + "static/bundle/share-";
+        one(page, "head link[rel=icon][href='" + base + "favicon.ico'][sizes='16x16 32x32 48x48']");
+        one(page, "head link[rel=icon][href='" + base + "favicon.svg'][type='image/svg+xml'][sizes=any]");
+        one(page, "head link[rel=apple-touch-icon][href='" + base + "apple-touch-icon.png'][sizes=180x180]");
+        one(page, "head link[rel=manifest][href='" + base + "site.webmanifest']");
         one(page, "script[src='" + base + "search.js']");
         one(page, "script[type=module][src='" + base + "follow.js']");
         one(page, "header .follow summary[aria-label='Follow News via RSS']");
@@ -330,6 +354,7 @@ final class Verify {
                 "fonts/fontawesome-LICENSE.txt")) {
             require(Files.isRegularFile(root.resolve(asset)), "Missing asset " + asset);
         }
+        icons(root);
         String image = "images/og.png";
         var card = ImageIO.read(root.resolve(image).toFile());
         require(card != null && card.getWidth() == 1200 && card.getHeight() == 630,

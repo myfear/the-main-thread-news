@@ -27,7 +27,10 @@
     {#seoUrl url=page.url /}
   {/if}
   <link rel="alternate" type="application/rss+xml" title="{=site.title}" href="{=root}rss.xml">
-  <link rel="icon" href="{=root}thread.svg" type="image/svg+xml">
+  <link rel="icon" href="{=root}favicon.ico" sizes="16x16 32x32 48x48">
+  <link rel="icon" href="{=root}favicon.svg" type="image/svg+xml" sizes="any">
+  <link rel="apple-touch-icon" href="{=root}apple-touch-icon.png" sizes="180x180">
+  <link rel="manifest" href="{=root}site.webmanifest">
   <link rel="preload" href="{=root}fonts/newsreader-normal.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="{=root}news.css">
   {#if page.data.story??}
