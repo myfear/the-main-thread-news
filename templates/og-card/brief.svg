@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="{card.width}" height="{card.height}" viewBox="0 0 1200 630">
+  <title>{card.title}</title>
+  <rect width="1200" height="630" fill="#fcfbf7"/>
+  <g transform="translate(64 45) scale(2)">
+    <rect width="32" height="32" rx="6" fill="#b12c1e"/>
+    <path fill="none" stroke="#fcfbf7" stroke-width="3"
+          d="M4 9h5c7 0 7-4 14-4h5M4 15h5c7 0 7-4 14-4h5M4 21h5c7 0 7-4 14-4h5M4 27h5c7 0 7-4 14-4h5"/>
+  </g>
+  <path fill="#1b2122" d="M824 76H1136v2H824z M64 520H1136v3H64z M64 527H1136v1H64z"/>
+  <g transform="scale(.1)">
+    <path fill="#1b2122" d="{card.kicker}"/>
+    <path fill="#b12c1e" d="{card.eyebrow}"/>
+  </g>
+</svg>

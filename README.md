@@ -8,6 +8,8 @@ The [source directory](config/sources.yml) combines project blogs, Hacker News a
 
 Select **Follow News via RSS** in the header to open the [News feed](https://news.the-main-thread.com/rss.xml) or copy its address into a feed reader. The panel and feed link work without JavaScript. **Newsletter** opens [The Main Thread subscription](https://www.the-main-thread.com/subscribe) for longer articles.
 
+The RSS channel uses a [144 × 144 version of the four-thread logo](public/images/rss-logo.png). Each item links to its article card through `media:content` and `media:thumbnail`. Readers that skip images still get the full text and source.
+
 The front page shows the latest edition in full, followed by headlines and publishers from up to five earlier editions. Each topic page leads with its newest matching edition and lists all earlier matches. Select a headline to open the permanent brief. Use the publisher link beneath the headline of a full brief to read the original. On a phone, expand the headline count to jump to a brief in the latest edition.
 
 The [Java page](https://news.the-main-thread.com/topics/java/) highlights up to three recent editions, one lead per edition. It shows the selection when at least two editions cover Java in the seven days ending with the latest issue.
@@ -71,7 +73,11 @@ The [tab icon](public/favicon.svg) uses the four threads from the masthead. The 
 
 Briefs can set `searchTitle` (12–75 characters) and `description` (40–180 characters) in Markdown front matter. Otherwise the generator uses the headline for the page title and a complete opening sentence for the description, falling back to the headline when the sentence is outside that range. Search indexes the full text. The visible headline, RSS entry and social title retain the original headline.
 
-The [layout](templates/layouts/shell.html) includes a [shared masthead image](public/images/og.png) for Open Graph and X cards. Briefs also carry `NewsArticle` JSON-LD with the edition date, publisher, full headline, source and permanent URL. The edition cutoff is a scheduling time. Only the day is used for publication. The verifier checks these fields, the feed address and the 1200 × 630 social image.
+[Roq OG Card](https://iamroq.dev/docs/) renders one 1200 × 630 PNG per brief at `/og/briefs/<slug>.png` during the build. The [SVG template](templates/og-card/brief.svg) combines the masthead, headline, first topic and edition date. RSS, Open Graph, X and `NewsArticle` JSON-LD share the same image URL. The [layout](templates/layouts/shell.html) keeps the [shared masthead image](public/images/og.png) for other pages. Cards appear only in previews.
+
+[Java](newsroom/ArticleCards.java) wraps the headline and converts the lettering to SVG outlines so the build needs no installed fonts. The [build fonts](newsroom/fonts) are fixed instances of the site's [Newsreader](public/fonts/newsreader-OFL.txt) (regular 650 and italic 710, optical size 56) and [Libre Franklin](public/fonts/libre-franklin-OFL.txt) (655). The browser still uses WOFF2.
+
+The verifier checks the channel logo, card dimensions and matching image URLs. It also checks each brief's publisher, full headline, source, permanent URL and edition date in structured data. The edition cutoff is a scheduling time. Only the day is used for publication.
 
 Individual briefs have [sharing links](templates/partials/share.html) for LinkedIn, Mastodon, Bluesky and email. They share the permanent News URL and work without JavaScript. **Copy link** uses the clipboard when available and selects the URL for manual copying if access fails.
 

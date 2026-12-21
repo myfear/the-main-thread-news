@@ -12,7 +12,8 @@
   <meta property="og:title" content="{=page.title}">
   <meta property="og:type" content="{#if page.data.story??}article{#else}website{/if}">
   <meta name="twitter:title" content="{=page.title}">
-  {#let image=site.image('og.png').absolute alt='The Main Thread News — Java, Quarkus and Applied AI'}
+  {#let image=site.url(page.data.getString('og-image').or('images/og.png')).absolute
+        alt=page.data.getString('og-image-alt').or('The Main Thread News — Java, Quarkus and Applied AI')}
     <meta property="og:image" content="{=image}">
     <meta property="og:image:type" content="image/png">
     <meta property="og:image:width" content="1200">

@@ -32,7 +32,7 @@ final class Verify {
     }
 
     private static org.w3c.dom.Element xml(Path file, String root) throws Exception {
-        var factory = DocumentBuilderFactory.newInstance();
+        var factory = DocumentBuilderFactory.newNSInstance();
         factory.setFeature("http://apache.org/xml/features/disallow-doctype-decl", true);
         factory.setAttribute(XMLConstants.ACCESS_EXTERNAL_DTD, "");
         factory.setAttribute(XMLConstants.ACCESS_EXTERNAL_SCHEMA, "");
@@ -97,6 +97,26 @@ final class Verify {
         String alt = one(head, "meta[property=og:image:alt]").attr("content");
         require(!alt.isBlank() && alt.equals(one(head, "meta[name=twitter:image:alt]").attr("content")),
                 "Missing or inconsistent social image description in " + file);
+    }
+
+    private static void rssCard(org.w3c.dom.Element item, String url) {
+        for (String name : List.of("content", "thumbnail")) {
+            var media = item.getElementsByTagNameNS("http://search.yahoo.com/mrss/", name);
+            require(media.getLength() == 1, "Expected one RSS media:" + name + " for " + url);
+            var image = (org.w3c.dom.Element) media.item(0);
+            require(image.getAttribute("url").equals(url) && image.getAttribute("width").equals("1200")
+                    && image.getAttribute("height").equals("630"), "Wrong RSS media:" + name + " for " + url);
+            if (name.equals("content")) {
+                require(image.getAttribute("medium").equals("image") && image.getAttribute("type").equals("image/png"),
+                        "Wrong RSS image type for " + url);
+            }
+        }
+    }
+
+    private static void checkCard(Path path) throws Exception {
+        var card = ImageIO.read(path.toFile());
+        require(card != null && card.getWidth() == 1200 && card.getHeight() == 630,
+                "Expected a 1200 × 630 social image at " + path);
     }
 
     private static void sharing(Document page, String title, String link) {
@@ -227,10 +247,13 @@ final class Verify {
                 "Wrong source for " + relative(story));
     }
 
-    private static void articleMetadata(Document page, ObjectNode story, String link) throws Exception {
+    private static void articleMetadata(Document page, ObjectNode story, String link, String image) throws Exception {
         String title = story.path("title").asText();
         String day = story.path("edition").asText().substring(0, 10);
         String summary = one(page, "meta[name=description]").attr("content");
+        socialImage(page, link, image);
+        require(one(page, "meta[property=og:image:alt]").attr("content").endsWith(title.replaceAll("\\s+", " ")),
+                "Missing headline in social image description on " + link);
         require(page.title().equals(story.path("searchTitle").asText(title))
                 && one(page, "meta[property=og:title]").attr("content").equals(title)
                 && summary.equals(Site.description(story)) && summary.length() <= 180
@@ -241,6 +264,7 @@ final class Verify {
         var schema = Newsroom.JSON.readTree(one(page, "head script[type='application/ld+json']").data());
         require(schema.path("@context").asText().equals("https://schema.org")
                 && schema.path("@type").asText().equals("NewsArticle")
+                && schema.path("image").asText().equals(image)
                 && schema.path("url").asText().equals(link) && schema.path("mainEntityOfPage").asText().equals(link)
                 && schema.path("headline").asText().equals(title) && schema.path("description").asText().equals(summary)
                 && schema.path("datePublished").asText().equals(day) && schema.path("citation").equals(story.get("url"))
@@ -266,9 +290,17 @@ final class Verify {
             sitemap.add(locations.item(i).getTextContent());
         }
         require(sitemap.contains(home), "Missing root in sitemap " + home);
-        var channel = xml(root.resolve("rss.xml"), "rss").getElementsByTagName("channel").item(0);
+        var channel = (org.w3c.dom.Element) xml(root.resolve("rss.xml"), "rss").getElementsByTagName("channel").item(0);
         require(child(channel, "link").equals(home), "Wrong RSS home");
-        var entries = ((org.w3c.dom.Element) channel).getElementsByTagName("item");
+        var logos = channel.getElementsByTagName("image");
+        require(logos.getLength() == 1, "Expected a single RSS channel logo");
+        var logo = logos.item(0);
+        var png = ImageIO.read(root.resolve("images/rss-logo.png").toFile());
+        require(child(logo, "url").equals(home + "images/rss-logo.png")
+                && child(logo, "title").equals(child(channel, "title")) && child(logo, "link").equals(home)
+                && child(logo, "width").equals("144") && child(logo, "height").equals("144")
+                && png != null && png.getWidth() == 144 && png.getHeight() == 144, "Wrong RSS channel logo");
+        var entries = channel.getElementsByTagName("item");
         require(entries.getLength() == Math.min(40, stories.size()), "Wrong RSS length");
 
         var about = html(root.resolve("about/index.html"));
@@ -335,7 +367,9 @@ final class Verify {
             var page = html(root.resolve(relative(story) + "index.html"));
             one(page, "main .credit a[href='" + base + "about/#review']");
             require(one(page, "link[rel=canonical]").attr("href").equals(link), "Wrong canonical URL " + link);
-            articleMetadata(page, story, link);
+            String card = "og/" + relative(story).replaceFirst("/$", ".png");
+            checkCard(root.resolve(card));
+            articleMetadata(page, story, link, home + card);
             sharing(page, story.get("title").asText(), link);
             if (i == 0) {
                 shareFont(root, base, page);
@@ -347,6 +381,7 @@ final class Verify {
             require(one(page, "article .body p").wholeText().equals(story.get("body").asText().replace("`", "")),
                     "Rendered text differs from Markdown " + link);
             if (i < entries.getLength()) {
+                rssCard((org.w3c.dom.Element) entries.item(i), home + card);
                 String plain = story.get("body").asText().replace("`", "").replace('\u00a0', ' ');
                 require(child(entries.item(i), "description").startsWith(plain + " — "), "Wrong RSS text " + link);
                 require(child(entries.item(i), "link").equals(link) && child(entries.item(i), "guid").equals(link),
@@ -359,9 +394,7 @@ final class Verify {
         }
         icons(root);
         String image = "images/og.png";
-        var card = ImageIO.read(root.resolve(image).toFile());
-        require(card != null && card.getWidth() == 1200 && card.getHeight() == 630,
-                "Expected a 1200 × 630 social image at " + image);
+        checkCard(root.resolve(image));
         int pages = 0;
         int briefs = 0;
         var descriptions = new HashSet<String>();
@@ -370,18 +403,24 @@ final class Verify {
                 String file = root.relativize(path).toString();
                 var page = html(path);
                 links(page, root, file, origin, base);
-                socialImage(page, file, home + image);
                 pages++;
                 if (file.startsWith("briefs/")) {
                     briefs++;
                 } else {
+                    socialImage(page, file, home + image);
                     require(descriptions.add(one(page, "meta[name=description]").attr("content")),
                             "Repeated section description on " + file);
                 }
             }
         }
         require(briefs == stories.size(), "Stale brief output");
-        System.out.printf("Verified %d pages and %d briefs at %s including links, topics, search, RSS and sitemap%n",
+        Path cards = root.resolve("og/briefs");
+        if (Files.isDirectory(cards)) {
+            try (var files = Files.list(cards)) {
+                require(files.filter(p -> p.toString().endsWith(".png")).count() == briefs, "Stale article cards");
+            }
+        }
+        System.out.printf("Verified %d pages and %d briefs at %s including links, topics, cards, search, RSS and sitemap%n",
                 pages, briefs, home);
     }
 }

@@ -73,7 +73,8 @@ public class Checks {
         if (Files.exists(Newsroom.PUBLIC.resolve(id))) {
             throw new IllegalStateException("Fixture would overlap a real edition");
         }
-        String title = "Check search and Markdown rendering in a sample Java brief";
+        String title = "Check search & Markdown rendering for Java @TransactionalEventListener examples"
+                + " in a sample morning edition";
         String proof = "Search and Markdown rendering in Java";
         String body = "This synthetic brief lets the offline test check the Java\u00a025 topic index, the morning edition "
                 + "and the archive. Open the permanent link and look for the word `java` in an inline code element. "

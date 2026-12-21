@@ -30,6 +30,7 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
 /** Prepare structured front matter for Roq. Qute owns the HTML and escaping. */
 final class Site {
     private static final String BRAND = "The Main Thread News";
+    private static final String MEDIA = "http://search.yahoo.com/mrss/";
     private static final DateTimeFormatter SHORT = DateTimeFormatter.ofPattern("MMM d, uuuu", Locale.US);
     private static final DateTimeFormatter FULL = DateTimeFormatter.ofPattern("EEEE, MMMM d, uuuu", Locale.US);
     private static final DateTimeFormatter RSS_DATE =
@@ -114,6 +115,7 @@ final class Site {
                 .put("no-index-all", true), "missing");
 
         var credits = Newsroom.JSON.createObjectNode();
+        var cards = new ArticleCards();
         for (var story : stories) {
             String path = story.get("path").asText();
             String link = path.substring(1);
@@ -128,8 +130,10 @@ final class Site {
             data.set("tags", story.get("tags"));
             data.set("story", article(story));
             data.set("edition", dateline(story.get("edition").asText()));
+            var credit = credit(story);
+            cards.apply(data, story.get("tags").get(0).asText(), credit.get("edition").asText());
             page(link.substring(0, link.length() - 1) + ".md", data, "\n" + story.get("body").asText());
-            credits.set(path, credit(story));
+            credits.set(path, credit);
         }
         page("search-meta.json", null, Newsroom.JSON.writeValueAsString(credits));
         page("search-index.json", null, "{#include fm/search-index.json /}");
@@ -159,12 +163,19 @@ final class Site {
         return lead.length() >= 40 && lead.length() <= 180 ? lead : story.get("title").asText();
     }
 
+    // Roq OG Card publishes collection documents at /og/{collection}/{source filename}.png.
+    private static String cardUrl(ObjectNode story) {
+        String path = story.get("path").asText();
+        return Newsroom.origin() + Newsroom.base() + "og" + path.substring(0, path.length() - 1) + ".png";
+    }
+
     private static String articleSchema(ObjectNode story, String description) throws IOException {
         String home = Newsroom.origin() + Newsroom.base();
         String url = home + story.get("path").asText().substring(1);
         var paper = Newsroom.JSON.createObjectNode().put("@type", "Organization").put("name", BRAND).put("url", home);
         var schema = Newsroom.JSON.createObjectNode().put("@context", "https://schema.org")
                 .put("@type", "NewsArticle").put("url", url).put("mainEntityOfPage", url)
+                .put("image", cardUrl(story))
                 .put("headline", story.get("title").asText()).put("description", description)
                 // We know the edition day. The scheduled cutoff is not a deployment timestamp.
                 .put("datePublished", story.get("edition").asText().substring(0, 10))
@@ -320,11 +331,19 @@ final class Site {
         xml.writeStartDocument("UTF-8", "1.0");
         xml.writeStartElement("rss");
         xml.writeAttribute("version", "2.0");
+        xml.writeNamespace("media", MEDIA);
         xml.writeStartElement("channel");
         element(xml, "title", BRAND);
         element(xml, "link", home);
         element(xml, "description", "Java, Quarkus and applied AI for developers. Drafted with IBM Bob Shell.");
         element(xml, "language", "en");
+        xml.writeStartElement("image");
+        element(xml, "url", home + "images/rss-logo.png");
+        element(xml, "title", BRAND);
+        element(xml, "link", home);
+        element(xml, "width", "144");
+        element(xml, "height", "144");
+        xml.writeEndElement();
         for (var story : stories.stream().limit(40).toList()) {
             String link = home + story.get("path").asText().substring(1);
             xml.writeStartElement("item");
@@ -334,6 +353,16 @@ final class Site {
             element(xml, "pubDate", RSS_DATE.format(Instant.parse(story.get("date").asText())));
             element(xml, "description", plainBody(story) + " — "
                     + story.get("publisher").asText() + " · " + story.get("url").asText());
+            for (String tag : List.of("content", "thumbnail")) {
+                xml.writeEmptyElement("media", tag, MEDIA);
+                xml.writeAttribute("url", cardUrl(story));
+                xml.writeAttribute("width", "1200");
+                xml.writeAttribute("height", "630");
+                if (tag.equals("content")) {
+                    xml.writeAttribute("medium", "image");
+                    xml.writeAttribute("type", "image/png");
+                }
+            }
             for (var tag : story.get("tags")) {
                 element(xml, "category", tag.asText());
             }
