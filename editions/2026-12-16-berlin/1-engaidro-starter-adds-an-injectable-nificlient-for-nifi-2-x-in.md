@@ -1,5 +1,7 @@
 ---
 title: EngAidro starter adds an injectable NifiClient for NiFi 2.x in Spring Boot
+searchTitle: "EngAidro adds a Spring Boot client for NiFi 2.x"
+description: "EngAidro v0.1 configures a NifiClient for Spring Boot. Enable connection checks to catch an unreachable NiFi server at startup."
 edition: 2026-12-16-berlin
 publisher: foojay.io - Friends Of OpenJDK
 published: 2026-12-16T00:00:00.000Z

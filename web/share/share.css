@@ -1,0 +1,65 @@
+@import "@fortawesome/fontawesome-free/css/brands.css";
+
+.sharing {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  padding-block: .56rem;
+  border-top: 1px solid var(--rule);
+  font: 610 .94rem/1.3 var(--sans);
+}
+.share-caption {
+  font: italic 600 1.44rem/1.2 var(--serif);
+  padding-top: .25rem;
+  margin-right: auto;
+}
+.sharing :is(a, button) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 3rem;
+  min-height: 2.75rem;
+}
+.sharing a { font-size: 1.3rem }
+.sharing .fa-brands { font: var(--fa-font-brands) }
+.sharing .fa-brands::before { content: var(--fa) }
+.sharing a:is(:hover, :focus-visible) { color: var(--accent) }
+.sharing .email { width: 1.1em; height: 1.1em }
+.sharing .copy-link {
+  gap: .5rem;
+  min-width: 7rem;
+  justify-content: start;
+  color: var(--accent);
+  margin-left: .75rem;
+}
+.copy-link::before {
+  content: "";
+  height: 1.375rem;
+  border-left: 1px solid var(--rule);
+  margin-right: .75rem;
+}
+.copy-link:is(:hover, :focus-visible) span { text-decoration: underline }
+.copy-link:not(.copied) .check, .copy-link.copied .link { display: none }
+.manual-copy { display: block; margin-bottom: 1rem; font: 560 .9rem/1.5 var(--sans) }
+.manual-copy input {
+  display: block;
+  width: 100%;
+  margin-top: .4rem;
+  padding: .6rem;
+  font: 1rem var(--sans);
+  color: var(--ink);
+  background: var(--paper);
+  border: 1px solid var(--muted);
+}
+
+@media (max-width: 36.25rem) {
+  .share-caption { font-size: 1.25rem }
+  .share-caption span { display: none }
+  .sharing a { min-width: 2.75rem; font-size: 1.2rem }
+  .sharing .copy-link { margin-left: .25rem; font-size: .875rem; gap: .375rem; min-width: 6.125rem }
+  .copy-link::before { margin-right: .375rem }
+}
+@media (max-width: 22.5rem) {
+  .share-caption { display: none }
+  .sharing { justify-content: space-between }
+}

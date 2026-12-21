@@ -56,7 +56,7 @@ async function load() {
     if (!credits[key]) throw Error('Search data is out of sync')
     docs.set(key, {
       url: base + key.slice(1), title: row.title, tags: row.tags,
-      text: row.summary || row.content, publisher: credits[key].publisher, edition: credits[key].edition
+      text: row.content || row.summary, publisher: credits[key].publisher, edition: credits[key].edition
     })
   }
   return createSearch(window.lunr, [...docs.values()], Array.from(topics, item => item.dataset.topic))
@@ -168,7 +168,7 @@ document.getElementById('retry').addEventListener('click', () => {
 })
 document.getElementById('close').addEventListener('click', () => show(false))
 document.addEventListener('keydown', event => {
-  if (event.key === 'Escape' && !panel.hidden) {
+  if (!event.defaultPrevented && event.key === 'Escape' && !panel.hidden) {
     event.preventDefault()
     show(false)
   }

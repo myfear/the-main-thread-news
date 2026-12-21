@@ -1,5 +1,7 @@
 ---
 title: Superpowers plugin lowered Codex solve counts on two of three models in one test
+searchTitle: "Codex solved fewer issues with Superpowers on two models"
+description: "In a 42-issue test, two Codex models solved fewer issues with the Superpowers skills plugin enabled. The third solved more."
 edition: 2026-12-16-berlin
 publisher: randalolson.com
 published: 2026-12-16T04:54:24.000Z

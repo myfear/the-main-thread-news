@@ -1,6 +1,9 @@
 import java.net.URI;
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -8,7 +11,9 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
+import java.util.regex.Pattern;
 
+import javax.imageio.ImageIO;
 import javax.xml.XMLConstants;
 import javax.xml.parsers.DocumentBuilderFactory;
 
@@ -59,11 +64,64 @@ final class Verify {
         return story.get("path").asText().substring(1);
     }
 
+    private static void socialImage(Document page, String file, String image) {
+        var head = page.head();
+        require(one(head, "meta[property=og:image]").attr("content").equals(image)
+                && one(head, "meta[name=twitter:image]").attr("content").equals(image)
+                && one(head, "meta[name=twitter:card]").attr("content").equals("summary_large_image"),
+                "Wrong social image or card in " + file);
+        require(one(head, "meta[property=og:image:width]").attr("content").equals("1200")
+                && one(head, "meta[property=og:image:height]").attr("content").equals("630")
+                && one(head, "meta[property=og:image:type]").attr("content").equals("image/png"),
+                "Wrong social image dimensions or type in " + file);
+        String alt = one(head, "meta[property=og:image:alt]").attr("content");
+        require(!alt.isBlank() && alt.equals(one(head, "meta[name=twitter:image:alt]").attr("content")),
+                "Missing or inconsistent social image description in " + file);
+    }
+
+    private static void sharing(Document page, String title, String link) {
+        var group = one(page, "main article .sharing[role=group]");
+        String url = URLEncoder.encode(link, StandardCharsets.UTF_8);
+        String subject = URLEncoder.encode(title, StandardCharsets.UTF_8).replace("+", "%20");
+        String text = subject + "%0A%0A" + url;
+        require(group.select("a").size() == 4 && group.select("a[aria-label]").eachAttr("href").equals(List.of(
+                "https://www.linkedin.com/sharing/share-offsite/?url=" + url,
+                "https://share.joinmastodon.org/#text=" + text,
+                "https://bsky.app/intent/compose?text=" + text,
+                "mailto:?subject=" + subject + "&body=" + url)), "Wrong share links on " + link);
+        one(group, "button.copy-link[hidden]");
+        require(one(page, ".manual-copy input[readonly]").val().equals(link), "Wrong copy link on " + link);
+    }
+
+    private static void shareFont(Path root, String base, Document page) throws Exception {
+        String css = one(page, "link[href^='" + base + "static/bundle/share-']").attr("href");
+        String styles = Files.readString(root.resolve(css.substring(base.length())));
+        var font = Pattern.compile("url\\([\"']?(" + Pattern.quote(base)
+                + "static/bundle/assets/fa-brands-400-[\\w-]+\\.woff2)[\"']?\\)")
+                .matcher(styles);
+        require(font.find() && Files.size(root.resolve(font.group(1).substring(base.length()))) > 0,
+                "Missing local Font Awesome Brands font in " + css);
+    }
+
     private static void links(Document page, Path root, String file, String origin, String base) {
         one(page, "h1");
         one(page, "main#main");
         require(page.select("iframe, object, embed, base").isEmpty(), "Unexpected embedded content in " + file);
-        require(one(page, "script").attr("src").equals(base + "search.js"), "Unexpected script in " + file);
+        int expected = file.startsWith("briefs/") ? 1 : 0;
+        String bundle = base + "static/bundle/share-";
+        one(page, "script[src='" + base + "search.js']");
+        one(page, "script[type=module][src='" + base + "follow.js']");
+        one(page, "header .follow summary[aria-label='Follow News via RSS']");
+        one(page, "header .follow a[href='" + base + "rss.xml']");
+        one(page, "header .follow button#copy-feed[hidden]");
+        one(page, "header .newsletter[href='https://www.the-main-thread.com/subscribe']");
+        require(one(page, "header textarea#feed-url[readonly]").val().equals(origin + base + "rss.xml"),
+                "Wrong RSS address in " + file);
+        require(page.select("script").size() == 2 + 2 * expected
+                && page.select("head script[type='application/ld+json']:not([src])").size() == expected
+                && page.select("script[src^='" + bundle + "'][src$=.js]").size() == expected
+                && page.select("link[href^='" + bundle + "'][href$=.css]").size() == expected
+                && page.select(".sharing").size() == expected, "Unexpected sharing assets in " + file);
         require(one(page, "#search-panel").attr("data-base").equals(base), "Bad search prefix in " + file);
         for (var element : page.getAllElements()) {
             for (var attribute : element.attributes()) {
@@ -73,6 +131,9 @@ final class Verify {
         var location = URI.create(origin + base + file);
         for (var element : page.select("[href], [src]")) {
             String link = element.attr(element.hasAttr("href") ? "href" : "src");
+            if (element.is(".sharing a") && link.startsWith("mailto:?subject=")) {
+                continue; // The exact recipient-free mailto URL is checked by sharing().
+            }
             var url = location.resolve(link).normalize();
             if (!(origin.equals(url.getScheme() + "://" + url.getRawAuthority()))) {
                 require("https".equals(url.getScheme()) && url.getHost() != null && url.getUserInfo() == null,
@@ -137,8 +198,31 @@ final class Verify {
         require(source.attr("href").equals(story.get("url").asText())
                 && source.text().contains(Site.credit(story).path("publisher").asText())
                 && date.attr("datetime").equals(story.get("published").asText())
-                && date.text().startsWith("On Hacker News ") == story.get("kind").asText().equals("hn"),
+                && date.text().startsWith(story.get("kind").asText().equals("hn")
+                        ? "Submitted to Hacker News " : "Source published "),
                 "Wrong source for " + relative(story));
+    }
+
+    private static void articleMetadata(Document page, ObjectNode story, String link) throws Exception {
+        String title = story.path("title").asText();
+        String day = story.path("edition").asText().substring(0, 10);
+        String summary = one(page, "meta[name=description]").attr("content");
+        require(page.title().equals(story.path("searchTitle").asText(title))
+                && one(page, "meta[property=og:title]").attr("content").equals(title)
+                && summary.equals(Site.description(story)) && summary.length() <= 180
+                && one(page, "meta[property=og:description]").attr("content").equals(summary),
+                "Wrong search or social preview on " + link);
+        require(one(page, "main .credit time[datetime='" + day + "']").text().startsWith("Published "),
+                "Missing publication date on " + link);
+        var schema = Newsroom.JSON.readTree(one(page, "head script[type='application/ld+json']").data());
+        require(schema.path("@context").asText().equals("https://schema.org")
+                && schema.path("@type").asText().equals("NewsArticle")
+                && schema.path("url").asText().equals(link) && schema.path("mainEntityOfPage").asText().equals(link)
+                && schema.path("headline").asText().equals(title) && schema.path("description").asText().equals(summary)
+                && schema.path("datePublished").asText().equals(day) && schema.path("citation").equals(story.get("url"))
+                && schema.path("articleSection").equals(story.get("tags"))
+                && schema.at("/author/name").asText().equals("The Main Thread News")
+                && schema.path("author").equals(schema.path("publisher")), "Invalid article data on " + link);
     }
 
     static void site(Path root, List<ObjectNode> stories, String origin, String base) throws Exception {
@@ -190,6 +274,24 @@ final class Verify {
             var tagged = stories.stream().filter(s -> s.get("tags").valueStream()
                     .anyMatch(t -> t.asText().equals(tag))).toList();
             listing(topic, tagged, base, false, Integer.MAX_VALUE);
+            boolean noIndex = topic.selectFirst("meta[name=robots][content=noindex]") != null;
+            require(topic.title().startsWith(one(topic, "h1").text() + " | ")
+                    && one(topic, ".topic-intro").text().equals(one(topic, "meta[name=description]").attr("content"))
+                    && tagged.isEmpty() == noIndex
+                    && sitemap.contains(home + path) == !tagged.isEmpty(), "Wrong topic metadata for " + tag);
+            if (tag.equals("Java") && !stories.isEmpty()) {
+                var start = LocalDate.parse(stories.getFirst().get("edition").asText().substring(0, 10))
+                        .minusDays(6);
+                var picks = new LinkedHashMap<String, String>();
+                for (var item : tagged) {
+                    String edition = item.get("edition").asText();
+                    if (!LocalDate.parse(edition.substring(0, 10)).isBefore(start)) {
+                        picks.putIfAbsent(edition, base + relative(item));
+                    }
+                }
+                var expected = picks.size() > 1 ? picks.values().stream().limit(3).toList() : List.of();
+                require(topic.select(".week a").eachAttr("href").equals(expected), "Wrong weekly Java selection");
+            }
             var hint = one(front, "#search-panel [data-topic=" + tag + "]");
             require(tagged.isEmpty() ? !hint.hasAttr("href")
                     : hint.attr("href").equals(base + path) && hint.text().contains("· " + tagged.size() + " brief"),
@@ -208,6 +310,11 @@ final class Verify {
             var page = html(root.resolve(relative(story) + "index.html"));
             one(page, "main .credit a[href='" + base + "about/#review']");
             require(one(page, "link[rel=canonical]").attr("href").equals(link), "Wrong canonical URL " + link);
+            articleMetadata(page, story, link);
+            sharing(page, story.get("title").asText(), link);
+            if (i == 0) {
+                shareFont(root, base, page);
+            }
             require(one(page, "main h1").text().equals(story.get("title").asText())
                     && one(page, "main .dateline").attr("href").equals(base + "archive/#edition-" + story.get("edition").asText()),
                     "Wrong headline or archive link " + link);
@@ -219,18 +326,29 @@ final class Verify {
                         "Wrong RSS link " + link);
             }
         }
-        for (String asset : List.of("lunr.min.js", "brief-search.js", "search.js", "newsroom.svg")) {
+        for (String asset : List.of("lunr.min.js", "brief-search.js", "search.js", "newsroom.svg",
+                "fonts/fontawesome-LICENSE.txt")) {
             require(Files.isRegularFile(root.resolve(asset)), "Missing asset " + asset);
         }
+        String image = "images/og.png";
+        var card = ImageIO.read(root.resolve(image).toFile());
+        require(card != null && card.getWidth() == 1200 && card.getHeight() == 630,
+                "Expected a 1200 × 630 social image at " + image);
         int pages = 0;
         int briefs = 0;
+        var descriptions = new HashSet<String>();
         try (var files = Files.walk(root)) {
             for (Path path : files.filter(p -> p.toString().endsWith(".html")).toList()) {
                 String file = root.relativize(path).toString();
-                links(html(path), root, file, origin, base);
+                var page = html(path);
+                links(page, root, file, origin, base);
+                socialImage(page, file, home + image);
                 pages++;
                 if (file.startsWith("briefs/")) {
                     briefs++;
+                } else {
+                    require(descriptions.add(one(page, "meta[name=description]").attr("content")),
+                            "Repeated section description on " + file);
                 }
             }
         }

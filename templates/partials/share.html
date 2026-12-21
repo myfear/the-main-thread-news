@@ -1,0 +1,19 @@
+{#let url=page.url.encoded title=page.data.shareTitle}
+<div class="sharing" role="group" aria-label="Share this brief">
+  <span class="share-caption" aria-hidden="true">Share<span> this brief</span></span>
+  <a href="https://www.linkedin.com/sharing/share-offsite/?url={=url}" target="_blank" rel="noopener noreferrer"
+     aria-label="Share on LinkedIn" title="Share on LinkedIn"><i class="fa-brands fa-linkedin" aria-hidden="true"></i></a>
+  <a href="https://share.joinmastodon.org/#text={=title}%0A%0A{=url}" target="_blank" rel="noopener noreferrer"
+     aria-label="Share on Mastodon" title="Share on Mastodon"><i class="fa-brands fa-mastodon" aria-hidden="true"></i></a>
+  <a href="https://bsky.app/intent/compose?text={=title}%0A%0A{=url}" target="_blank" rel="noopener noreferrer"
+     aria-label="Share on Bluesky" title="Share on Bluesky"><i class="fa-brands fa-bluesky" aria-hidden="true"></i></a>
+  <a href="mailto:?subject={=title}&amp;body={=url}" aria-label="Share by email" title="Share by email">{#include partials/icon name='email' /}</a>
+  <button type="button" class="copy-link" hidden>
+    {#include partials/icon name='link' /}{#include partials/icon name='check' /}
+    <span aria-live="polite">Copy link</span>
+  </button>
+</div>
+<label class="manual-copy" hidden>Copy this link manually
+  <input type="text" readonly value="{=page.url.absolute}">
+</label>
+{/let}

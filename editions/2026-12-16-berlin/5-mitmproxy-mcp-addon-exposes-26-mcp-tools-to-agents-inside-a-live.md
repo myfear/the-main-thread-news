@@ -1,5 +1,7 @@
 ---
 title: mitmproxy-mcp-addon exposes 26 MCP tools to agents inside a live mitmproxy session
+searchTitle: "mitmproxy add-on gives agents 26 MCP tools"
+description: "The mitmproxy-mcp-addon server lets agents inspect, intercept and replay flows in the same live session a developer sees."
 edition: 2026-12-16-berlin
 publisher: github.com
 published: 2026-12-15T07:59:17.000Z

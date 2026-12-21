@@ -7,7 +7,8 @@ layout: shell
   {#include partials/byline story=story /}
   <div class="body">{#insert /}</div>
   {#include partials/tags story=story /}
-  <p class="credit">By {=site.title} · <a href="{=site.data.root}about/#review">Drafted with IBM Bob Shell</a></p>
+  <p class="credit">By {=site.title} · <time datetime="{=page.data.edition.day}">Published {=page.data.edition.shortDate}</time> · <a href="{=site.data.root}about/#review">Drafted with IBM Bob Shell</a></p>
+  {#include partials/share /}
   {#if story.related??}
     {#include partials/related item=story.related /}
   {/if}

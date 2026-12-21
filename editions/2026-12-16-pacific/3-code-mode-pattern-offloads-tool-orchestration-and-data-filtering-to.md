@@ -1,5 +1,7 @@
 ---
 title: "Code Mode Pattern Offloads Tool Orchestration and Data Filtering to Runtimes"
+searchTitle: "Code Mode moves tool orchestration into the runtime"
+description: "With Code Mode, a model writes a script to call tools. Intermediate results stay in local variables instead of filling the model’s context window."
 edition: "2026-12-16-pacific"
 publisher: "The Generative Programmer"
 published: "2026-12-15T21:51:30.000Z"

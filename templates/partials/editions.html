@@ -1,5 +1,18 @@
 {#let root=site.data.root home=page.data.link.equals('/') archive=page.data.link.equals('archive/')}
 <h1 class="{#if home}sr{#else}title{/if}">{=page.title}</h1>
+{#if page.data.topic??}
+  <p class="topic-intro">{=page.description}</p>
+  {#if page.data.highlights??}
+    <aside class="week" aria-labelledby="week-heading">
+      <h2 id="week-heading">What changed in Java <span>{=page.data.week}</span></h2>
+      <ul>
+        {#for pick in page.data.highlights}
+          <li><a href="{=root}{=pick.link}">{=pick.shortTitle}</a></li>
+        {/for}
+      </ul>
+    </aside>
+  {/if}
+{/if}
 {#for edition in page.data.editions}
   {#if edition.rows??}
     <section class="edition" id="edition-{=edition.id}">
@@ -53,7 +66,7 @@
     {#if home || archive}
       <p>The first edition is in preparation. Follow the <a href="{=root}rss.xml">RSS feed</a> for new briefs.</p>
     {#else}
-      <p>There are no {=page.title} briefs yet. <a href="{=root}">See the latest edition</a>.</p>
+      <p>There are no {=page.data.topic} briefs yet. <a href="{=root}">See the latest edition</a>.</p>
     {/if}
     <p><a href="{=root}sources/">Browse our sources</a></p>
   </div>
