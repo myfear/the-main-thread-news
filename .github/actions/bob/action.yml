@@ -7,16 +7,16 @@ runs:
       with:
         node-version: '24'
         package-manager-cache: false
-    - name: Verify IBM Bob Shell 2.1.0
+    - name: Verify IBM Bob Shell 2.2.0
       shell: bash
       working-directory: ${{ runner.temp }}
       run: |
         curl --fail --silent --show-error --location --retry 3 \
-          https://registry.npmjs.org/@ibm/bob/-/bob-2.1.0.tgz -o bob.tgz
-        echo '715558608b36a1de5b113897649b7d4f4aebbb67955d44bff098efe19f8b96f1d8ab8a37f610eb06e60073e799cfe7ccb2c7635cbe20a9375093d9cdabc21efc  bob.tgz' | sha512sum --check
+          https://registry.npmjs.org/@ibm/bob/-/bob-2.2.0.tgz -o bob.tgz
+        echo '29b3606c6737f11efcc31366ae835597c7cd03a81116a0fefa66d3c0bae9eb6581765b7d5001e1dcde1be9049295df2434fd20db1b9cedc250ab69b2b197fa4f  bob.tgz' | sha512sum -c -
         mkdir bob-shell
         tar xzf bob.tgz -C bob-shell --strip-components=1
         ln -s "$RUNNER_TEMP/bob-shell/dist/bob.js" bob-shell/bob
-        bob-shell/bob --version | grep -Fx 2.1.0
+        bob-shell/bob --version | grep -Fx 2.2.0
         echo "$RUNNER_TEMP/bob-shell" >> "$GITHUB_PATH"
         echo "BOB_SHELL_READY=true" >> "$GITHUB_ENV"

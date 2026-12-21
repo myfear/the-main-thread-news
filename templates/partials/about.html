@@ -21,7 +21,7 @@
     <p>For up to 15 stories, the program tries to fetch any missing text. It drops incomplete previews, detected paywalls and articles shorter than 650 characters, then ranks the stories again.</p>
 
     <h2 id="drafting">What I ask Bob to write</h2>
-    <p>Bob gets the shortlist in <a href="{=source}newsroom/Editorial.java#L45-L65">one call{#include partials/icon name='external' /}</a>, with up to 5,500 characters of plain text per story. Bob can’t open the link. If a configuration property appears only in a code block that the program removed, Bob won’t see it.</p>
+    <p>I send the shortlist to <a href="https://www.npmjs.com/package/@ibm/bob/v/2.2.0">IBM Bob Shell 2.2.0{#include partials/icon name='external' /}</a> in <a href="{=source}newsroom/Editorial.java#L45-L65">one call{#include partials/icon name='external' /}</a>, with up to 5,500 characters of plain text per story. Bob can’t open the link. If a configuration property appears only in a code block that the program removed, Bob won’t see it.</p>
     <p>My <a href="{=repo}blob/main/prompts/bob-news-editor.md">prompt{#include partials/icon name='external' /}</a> gives Bob 45 to 80 words to explain what changed and where it affects your code. If an API is in preview, say so. If somebody measured a speedup, tell me who ran the benchmark.</p>
     <p>At most two of the five stories can come from Hacker News. My own articles can appear as related reading, so they never take one of the five places.</p>
     <p id="good-rag">I borrowed one detail from <a href="https://goodrag.design/">Good Rag{#include partials/icon name='external' /}</a>. Bob can use a nonbreaking space to keep 128&nbsp;MB together so you don’t have to look on the next line to see whether it’s MB or GB.</p>

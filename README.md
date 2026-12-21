@@ -102,10 +102,10 @@ To test a project URL, export `SITE_URL=https://myfear.github.io` and `QUARKUS_H
 
 ### Private editorial review
 
-Only drafting requires [IBM Bob Shell](https://www.npmjs.com/package/@ibm/bob) 2.1.0 and Node.js 24. Keep the dedicated key file outside this checkout. Only run Bob if you accept its license and the cost of each invocation. The editor passes `--accept-license`, caps each invocation at one Bobcoin and disables tools, subagents and MCP.
+Only drafting requires [IBM Bob Shell 2.2.0](https://www.npmjs.com/package/@ibm/bob/v/2.2.0) and Node.js 24. Keep the dedicated key file outside this checkout. Only run Bob if you accept its license and the cost of each invocation. The editor passes `--accept-license`, caps each invocation at one Bobcoin and disables tools, subagents and MCP.
 
 ```sh
-npm install --global --ignore-scripts @ibm/bob@2.1.0
+npm install --global --ignore-scripts @ibm/bob@2.2.0
 jbang newsroom/Newsroom.java pilot --replay 6 --key-file /path/outside/repository/news.json
 jbang newsroom/Newsroom.java prepare --pilot
 ./mvnw --batch-mode verify
