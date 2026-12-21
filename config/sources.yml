@@ -1,9 +1,31 @@
 feeds:
   - https://quarkus.io/feed.xml
-  - https://docs.langchain4j.dev/blog/rss.xml
+  - url: https://docs.langchain4j.dev/blog/rss.xml
+    home: https://docs.langchain4j.dev/blog/
   - https://inside.java/feed.xml
-  - https://foojay.io/index.xml
+  - url: https://foojay.io/index.xml
+    type: Community
   - https://blog.modelcontextprotocol.io/index.xml
+  - url: https://spring.io/blog.atom
+    name: Spring Blog
+    home: https://spring.io/blog
+  - url: https://blog.jetbrains.com/idea/feed/
+    name: IntelliJ IDEA Blog
+    home: https://blog.jetbrains.com/idea/
+  - url: https://www.morling.dev/index.xml
+    name: Gunnar Morling
+    type: Community
+  - url: https://camel.apache.org/blog/index.xml
+    name: Apache Camel
+    home: https://camel.apache.org/blog/
+  - url: https://github.com/modelcontextprotocol/java-sdk/releases.atom
+    name: MCP Java SDK
+    type: Releases
+    home: https://github.com/modelcontextprotocol/java-sdk/releases
+  - url: https://github.com/langchain4j/langchain4j/releases.atom
+    name: LangChain4j
+    type: Releases
+    home: https://github.com/langchain4j/langchain4j/releases
 
 # Add a publication here by pasting its public homepage or /feed URL.
 substack:

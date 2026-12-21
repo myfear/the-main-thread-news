@@ -1,16 +1,99 @@
+{#let root=site.data.root data=page.data}
 <div class="directory">
-  <h1 class="title">Sources</h1>
-  <p>We check most sources for each edition. Both editions share
-    <a href="{=site.data.root}about/#daily-feeds">one daily refresh</a> for the newsletters marked “Daily”.
-    Each brief links to the original publisher. <a href="{=site.data.root}about/">How we select stories</a></p>
-  {#for group in page.data.directory}
-    <section>
-      <h2>{=group.heading}</h2>
-      <ul>
-        {#for source in group.sources}
-          <li><a href="{=source.url}">{=source.label}{#include partials/icon name='external' /}</a><span>{=source.host}{#if source.daily} · Daily{/if}</span></li>
+  <div class="intro">
+    <h1>Sources</h1>
+    <p>Which publications cover each topic? The numbers show matching feed entries over the 90 days ending {=data.sampleDate}. One entry can match several topics.</p>
+  </div>
+  <div class="types" role="group" aria-label="Source type" hidden>
+    <button data-type="" aria-pressed="true">All sources <b></b></button>
+    <button data-type="Project" aria-pressed="false">Projects <b></b></button>
+    <button data-type="Community" aria-pressed="false">Community <b></b></button>
+    <button data-type="Newsletter" aria-pressed="false">Newsletters <b></b></button>
+    <button data-type="Releases" aria-pressed="false">Releases <b></b></button>
+  </div>
+  <div class="assist" hidden>
+    <span role="status"></span>
+    <label class="phone">Topic
+      <select>
+        <option value="">All topics</option>
+        {#for topic in site.data.topics}<option>{=topic.label}</option>{/for}
+      </select>
+    </label>
+    <button class="clear" hidden>Clear filters</button>
+    <span class="tip">Select a topic to filter or a publication for details.</span>
+  </div>
+  <table aria-label="Feed entries by topic">
+    <thead>
+      <tr>
+        <th scope="col">Publication</th>
+        <th scope="col">Type</th>
+        {#for topic in site.data.topics}
+          <th scope="col" data-topic="{=topic.label}"><button disabled aria-pressed="false">{=topic.label}</button></th>
         {/for}
-      </ul>
-    </section>
-  {/for}
+        <th scope="col">Subscribe</th>
+      </tr>
+    </thead>
+    {#for source in data.directory}
+      <tbody data-type="{=source.type}">
+        <tr class="rowmain">
+          <th scope="row">
+            <button disabled aria-expanded="true" aria-controls="source-{=source_count}">
+              {#include partials/icon name='chevron' /}
+              <span>{=source.label}<small>{=source.host}{#if source.daily} · Daily{/if}</small></span>
+            </button>
+          </th>
+          <td class="kind">{=source.type}</td>
+          {#for cell in source.cells}
+            <td data-topic="{=cell.topic}" class="num {#if cell.total > 0}match{#else}zero{/if}">
+              {#if cell.total > 0}<span>{=cell.topic} </span>{=cell.total}{#else}–{/if}
+            </td>
+          {/for}
+          <td class="feedlink"><a href="{=source.url}" aria-label="Open {=source.label} feed">{#include partials/icon name='rss' /} Feed</a></td>
+        </tr>
+        <tr id="source-{=source_count}">
+          <td colspan="{=data.columns}">
+            <div class="more">
+              <div>
+                <a href="{=source.home}">Visit {=source.label}{#include partials/icon name='external' /}</a>
+                · {#if source.daily}Daily{#else}Each edition{/if}<br>
+                {#if source.entries??}
+                  {=source.matched} of {=source.entries} {#if source.entries == 1}entry{#else}entries{/if} matched at least one topic.
+                {#else}
+                  No sample available for this feed.
+                {/if}
+              </div>
+              {#if source.latest??}
+                <div>
+                  {#if source.published == 1}Published brief{#else}Latest of {=source.published} published briefs{/if}
+                  <a class="story" href="{=root}{=source.latest.link}">{=source.latest.title}</a>
+                </div>
+              {/if}
+            </div>
+          </td>
+        </tr>
+      </tbody>
+    {/for}
+  </table>
+  <p class="no-matches" hidden>No feeds of this type matched the topic in this sample. <button>Show all sources</button></p>
+  <div class="end">
+    {#if data.discovery??}
+      <section>
+        <h2>Discovery</h2>
+        <p><a href="{=data.discovery}">Hacker News{#include partials/icon name='external' /}</a>
+          {#if data.briefs > 1}led us to {=data.discovered} of the {=data.briefs} briefs in the archive.{#else}helps us find stories.{/if}
+          We link to the original publisher.</p>
+      </section>
+    {/if}
+    {#for item in data.reading.orEmpty}
+      <section>
+        <h2>Related reading</h2>
+        <p><a href="{=item.url}">{=item.label}{#include partials/icon name='external' /}</a> provides background reading.
+          Its articles never compete for a place in an edition.</p>
+      </section>
+    {/for}
+  </div>
+  <aside>Publishers keep different numbers of entries in their feeds. We count matches among the available entries.
+    We check most feeds for each edition. Newsletters marked “Daily” share <a href="{=root}about/#daily-feeds">one daily refresh</a>.
+    <a href="{=root}about/">How we select stories</a></aside>
 </div>
+{/let}

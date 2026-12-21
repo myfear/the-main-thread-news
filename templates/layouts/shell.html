@@ -34,6 +34,10 @@
   <link rel="manifest" href="{=root}site.webmanifest">
   <link rel="preload" href="{=root}fonts/newsreader-normal.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="{=root}news.css">
+  {#if page.data.directory??}
+    <link rel="stylesheet" href="{=root}sources.css">
+    <script type="module" src="{=root}sources.js"></script>
+  {/if}
   {#if page.data.story??}
     <script type="application/ld+json">{=page.data.jsonLd.raw}</script>
     {#bundle key="share" /}

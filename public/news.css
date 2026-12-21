@@ -315,7 +315,7 @@ details[open] summary::after { transform: translateY(.1em) rotate(225deg) }
   scroll-margin-block: 1rem;
 }
 .listing .dateline { flex-direction: column; align-items: start; gap: .35rem }
-.listing li, .directory li, #search-panel li {
+.listing li, #search-panel li {
   display: flex;
   align-items: baseline;
   justify-content: space-between;
@@ -329,8 +329,8 @@ details[open] summary::after { transform: translateY(.1em) rotate(225deg) }
 li + li { border-top: 1px solid var(--rule) }
 li span, .credit { font: 480 .875rem/1.45 var(--sans); letter-spacing: 0; color: var(--muted) }
 .listing li span { flex: 0 0 clamp(8.5rem, 13vw, 11rem); text-align: right }
-.prose, .directory, .detail, #search-panel { max-width: 46rem; margin: 3.5rem auto }
-.prose h2, .directory h2 { margin: 2rem 0 .6rem }
+.prose, .detail, #search-panel { max-width: 46rem; margin: 3.5rem auto }
+.prose h2 { margin: 2rem 0 .6rem }
 .prose p + p { margin-top: 1rem }
 .prose .newsroom {
   display: block;
@@ -349,9 +349,8 @@ li span, .credit { font: 480 .875rem/1.45 var(--sans); letter-spacing: 0; color:
 }
 .prose pre code { display: block; font-size: clamp(.85rem, 2vw, .95rem); line-height: 1.55 }
 #review { scroll-margin-block-start: 1.5rem }
-.prose p a, .directory p a { color: var(--accent) }
+.prose p a { color: var(--accent) }
 .empty { text-align: center }
-.directory li { font-size: 1.3rem }
 .detail .credit { margin: .75rem 0 1.75rem; text-wrap: balance }
 .body p { font-size: 1.5rem }
 .detail .byline { margin-block: .65rem 1rem; font-size: .91rem }
@@ -461,11 +460,10 @@ footer p:last-child { justify-self: end }
   .lead article:first-child h3, .detail h1 { font-size: clamp(2.1rem, 8vw, 2.8rem) }
   .related strong { display: block; margin-bottom: .25rem }
   .listing li a { display: block; align-content: center; min-height: 2.75rem }
-  .directory li a { display: inline-block; min-height: 2.75rem; padding-block: .6rem }
   .detail .dateline strong { margin-inline-start: 0 }
-  .title, .prose, .detail, .directory, #search-panel { margin-block: 2rem 1.5rem }
-  .listing li, .directory li { display: block }
-  .listing li span, .directory li span { display: block; margin-top: .35rem; text-align: left }
+  .title, .prose, .detail, #search-panel { margin-block: 2rem 1.5rem }
+  .listing li { display: block }
+  .listing li span { display: block; margin-top: .35rem; text-align: left }
   .body p { font-size: 1.3rem }
   footer { margin-top: 2.75rem; grid-template-columns: 1fr; gap: .35rem }
   footer p:last-child { justify-self: start }

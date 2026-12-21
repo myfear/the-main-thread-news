@@ -287,6 +287,7 @@ final class Editorial {
         for (String field : List.of("publisher", "published", "url", "kind", "tags")) {
             meta.set(field, item.get(field));
         }
+        if (item.has("sourceFeed")) meta.set("sourceFeed", item.get("sourceFeed"));
         meta.set("fingerprint", Ranking.fingerprint(item));
         if (related != null && item.path("url").equals(related.path("matchedStoryUrl"))) {
             meta.putObject("related").put("url", related.get("url").asText()).put("title", related.get("title").asText());

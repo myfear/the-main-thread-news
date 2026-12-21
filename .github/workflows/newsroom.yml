@@ -91,6 +91,9 @@ jobs:
           for edition in "$PREVIOUS" "$CURRENT"; do
             if [[ -z "$edition" ]]; then continue; fi
             git add -- "editions/$edition/"
+            if [[ "$edition" == "${CURRENT:-$PREVIOUS}" ]]; then
+              git add -- config/source-sample.json
+            fi
             if [[ -f "editions/$edition/.empty" ]]; then
               git commit -m "Record $edition with no briefs"
             else

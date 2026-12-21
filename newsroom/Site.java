@@ -24,7 +24,6 @@ import javax.xml.stream.XMLStreamException;
 import javax.xml.stream.XMLStreamWriter;
 
 import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 
 /** Prepare structured front matter for Roq. Qute owns the HTML and escaping. */
@@ -105,7 +104,7 @@ final class Site {
         var sources = section("Sources", "sources/", "Browse the project feeds, community publications and"
                 + " newsletters the newsroom checks for Java and AI news.")
                 .put("searchTitle", "Sources for Java and AI news | " + BRAND);
-        directory(sources.putArray("directory"), Feeds.sources());
+        SourceDirectory.prepare(sources, stories);
         sectionPage(sources, "sources");
         var about = section("How a story makes the morning edition", "about/",
                 "How The Main Thread News chooses stories for Berlin and the US West Coast,"
@@ -262,7 +261,7 @@ final class Site {
         }
     }
 
-    private static ObjectNode headline(ObjectNode story) {
+    static ObjectNode headline(ObjectNode story) {
         String link = story.get("path").asText().substring(1);
         return Newsroom.JSON.createObjectNode().put("title", story.get("title").asText())
                 .put("link", link).put("publisher", publisher(story));
@@ -304,24 +303,8 @@ final class Site {
         return Newsroom.JSON.createObjectNode().put("publisher", publisher(story)).put("edition", day + " · " + morning(id));
     }
 
-    private static void directory(ArrayNode directory, List<ObjectNode> sources) {
-        for (var kind : List.of(Map.entry("feed", "Project and community feeds"),
-                Map.entry("substack", "Substack publications"), Map.entry("hn", "Discovery"),
-                Map.entry("related", "Related reading"))) {
-            var rows = Newsroom.JSON.createArrayNode();
-            for (var source : sources) {
-                if (kind.getKey().equals(source.get("kind").asText()) && source.path("enabled").asBoolean(true)) {
-                    String url = source.get("url").asText();
-                    String host = URI.create(url).getHost().toLowerCase(Locale.ROOT);
-                    String label = PUBLISHERS.getOrDefault(host, host.replaceFirst("^www\\.", ""));
-                    rows.addObject().put("host", host).put("url", url).put("label", source.path("publisher").asText(label))
-                            .put("daily", DailyFeeds.enabled(source));
-                }
-            }
-            if (!rows.isEmpty()) {
-                directory.addObject().put("heading", kind.getValue()).set("sources", rows);
-            }
-        }
+    static String publisherName(String host) {
+        return PUBLISHERS.getOrDefault(host, host.replaceFirst("^www\\.", ""));
     }
 
     static String rss(List<ObjectNode> stories) throws XMLStreamException {

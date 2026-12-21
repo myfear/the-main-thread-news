@@ -161,7 +161,10 @@ final class Verify {
         one(page, "header .newsletter[href='https://www.the-main-thread.com/subscribe']");
         require(one(page, "header textarea#feed-url[readonly]").val().equals(origin + base + "rss.xml"),
                 "Wrong RSS address in " + file);
-        require(page.select("script").size() == 2 + 2 * expected
+        int directory = file.equals("sources/index.html") ? 1 : 0;
+        require(page.select("script[type=module][src='" + base + "sources.js']").size() == directory
+                && page.select("link[rel=stylesheet][href='" + base + "sources.css']").size() == directory
+                && page.select("script").size() == 2 + 2 * expected + directory
                 && page.select("head script[type='application/ld+json']:not([src])").size() == expected
                 && page.select("script[src^='" + bundle + "'][src$=.js]").size() == expected
                 && page.select("link[href^='" + bundle + "'][href$=.css]").size() == expected
@@ -192,6 +195,35 @@ final class Verify {
                 require(page.getElementById(url.getFragment()) != null, "Broken fragment in " + file + " at " + link);
             }
         }
+    }
+
+    private static void directory(Document page, List<ObjectNode> stories, String base) throws Exception {
+        var sample = SourceDirectory.sample().get("feeds");
+        var rows = page.select("main table tbody");
+        require(page.select("main th[data-topic]").eachText().equals(Newsroom.topics()), "Wrong topic columns");
+        int index = 0;
+        for (var source : Feeds.sources()) {
+            String url = source.get("url").asText();
+            if (List.of("hn", "related").contains(source.get("kind").asText())) {
+                one(page, "main .end a[href='" + url + "']");
+                continue;
+            }
+            var row = rows.get(index++);
+            require(one(row, ".feedlink a").attr("href").equals(url)
+                    && one(row, "th small").text().endsWith(" · Daily") == DailyFeeds.enabled(source)
+                    && one(row, ".kind").text().equals(source.get("type").asText()), "Wrong directory entry " + url);
+            one(row, "tr#" + one(row, "button[aria-controls]").attr("aria-controls"));
+            var cells = row.select("td[data-topic]");
+            require(cells.eachAttr("data-topic").equals(Newsroom.topics()), "Wrong topics for " + url);
+            for (var cell : cells) {
+                int count = sample.path(url).path("topics").path(cell.attr("data-topic")).asInt();
+                require(cell.ownText().equals(count == 0 ? "–" : Integer.toString(count)), "Wrong counts for " + url);
+            }
+            var latest = stories.stream().filter(s -> SourceDirectory.from(s, source)).findFirst();
+            var links = row.select("a.story").eachAttr("href");
+            require(links.equals(latest.stream().map(s -> base + relative(s)).toList()), "Wrong latest brief for " + url);
+        }
+        require(index == rows.size(), "Stale sources in the directory");
     }
 
     private static void listing(Document page, List<ObjectNode> stories, String base, boolean archive, int limit) {
@@ -313,15 +345,7 @@ final class Verify {
                 "Missing newsroom illustration");
         var sources = html(root.resolve("sources/index.html"));
         one(sources, "main a[href='" + base + "about/#daily-feeds']");
-        var daily = new HashSet<String>();
-        for (var entry : sources.select("main li")) {
-            if (one(entry, "span").text().endsWith(" · Daily")) daily.add(one(entry, "a").attr("href"));
-        }
-        var expectedDaily = new HashSet<String>();
-        for (var source : Feeds.sources()) {
-            if (DailyFeeds.enabled(source)) expectedDaily.add(source.get("url").asText());
-        }
-        require(daily.equals(expectedDaily), "Daily feed labels differ from the source directory");
+        directory(sources, stories, base);
         var front = html(root.resolve("index.html"));
         listing(front, stories, base, false, 6);
         listing(html(root.resolve("archive/index.html")), stories, base, true, Integer.MAX_VALUE);

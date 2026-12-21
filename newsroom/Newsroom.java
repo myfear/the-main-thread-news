@@ -1,5 +1,5 @@
 //JAVA 25
-//SOURCES Plan.java Stories.java Fetch.java Feeds.java DailyFeeds.java Ranking.java Editorial.java ArticleCards.java Site.java Verify.java
+//SOURCES Plan.java Stories.java Fetch.java Feeds.java DailyFeeds.java Ranking.java Editorial.java ArticleCards.java SourceDirectory.java Site.java Verify.java
 //DEPS com.fasterxml.jackson.dataformat:jackson-dataformat-yaml:2.22.2
 //DEPS org.jsoup:jsoup:1.23.2
 //DEPS org.apache.httpcomponents.client5:httpclient5:5.6.5
@@ -196,6 +196,7 @@ public class Newsroom {
                 privateFile(file, entry.getValue());
             }
         } else {
+            if (!selected.isEmpty()) SourceDirectory.save(batch.reports(), slot(id));
             Plan.report("GITHUB_STEP_SUMMARY", status);
             Plan.output("changed", !selected.isEmpty());
         }
@@ -265,7 +266,12 @@ public class Newsroom {
             }
             case "pilot" -> pilot(args);
             case "refresh-daily" -> DailyFeeds.refresh();
-            case "feeds" -> Feeds.validate();
+            case "feeds" -> {
+                if (args.length > 2 || (args.length == 2 && !args[1].equals("--save-sample"))) {
+                    throw new IllegalArgumentException("Expected feeds or feeds --save-sample");
+                }
+                Feeds.validate(args.length == 2);
+            }
             case "prepare", "verify" -> {
                 boolean pilot = args.length == 2 && args[1].equals("--pilot");
                 if (pilot) {

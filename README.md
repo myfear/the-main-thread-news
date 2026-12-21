@@ -2,7 +2,7 @@
 
 A twice-daily technical newspaper about Java, the JVM, Quarkus and applied AI. GitHub Actions runs a Java 25 newsroom with [JBang](https://www.jbang.dev/). IBM Bob Shell drafts short English briefs. [Quarkus Roq](https://iamroq.dev/docs/) renders the Markdown to static HTML for GitHub Pages.
 
-The [source directory](config/sources.yml) combines project blogs, Hacker News and technical newsletters. JVM Weekly and Engineering With Java cover the Java ecosystem. Publications such as Artificial Code, The Software Maker and The Generative Programmer contribute field reports on LangChain4j, MCP and coding agents. The Main Thread appears only as related reading. Reddit is deferred to a separate project.
+The [source registry](config/sources.yml) combines project and community blogs, GitHub releases and technical newsletters. New additions include the Spring Blog, Apache Camel, the IntelliJ IDEA Blog, Gunnar Morling and release notes from the MCP Java SDK and LangChain4j. Hacker News helps discover stories. The Main Thread appears only as related reading.
 
 ## Read an edition
 
@@ -15,6 +15,14 @@ The front page shows the latest edition in full, followed by headlines and publi
 The [Java page](https://news.the-main-thread.com/topics/java/) highlights up to three recent editions, one lead per edition. It shows the selection when at least two editions cover Java in the seven days ending with the latest issue.
 
 Search checks headlines, publisher names, tags and article text. Try `Foojay` to find briefs from that publisher. Enter a topic such as `Java` to see its count and a link to all tagged briefs. A query such as `Java Foojay` lists briefs matching both terms first. Expand **Partial matches** for results containing just one term. Use Back to return to the selected result.
+
+## Browse sources
+
+On [Sources](https://news.the-main-thread.com/sources/), choose a publication type and select a topic heading to narrow the list. On phones, use the topic menu. Expand a publication to visit its site, see how often we check it and open its latest News brief when available. **Feed** opens the publisher’s RSS or Atom feed. With JavaScript disabled, the full directory stays open.
+
+The [directory](newsroom/SourceDirectory.java) counts available entries from the 90 days ending at the sample cutoff. Each entry counts once per matching topic. Publishers retain different amounts of history. A dash means there was no recorded match. Expand the row to distinguish an unavailable sample from a feed with zero matches.
+
+Published editions update [the saved counts](config/source-sample.json) using the same downloads and daily snapshots as the collector. Only the cutoff, public feed URLs and aggregate counts go into that file. The workflow saves it with the editions so rebuilds work offline. Replaying an older edition keeps the newer sample. The 90-day window applies only to this directory. New briefs record their source feed so separate projects on GitHub have distinct histories.
 
 ## Add a publication
 
@@ -36,6 +44,8 @@ The last line is an example. The collector adds [Substack's public /feed suffix]
     include: [JVM, "coding agents"]
     exclude: [sponsored]
 ```
+
+Use `home` for the publication page and `name` for a custom publisher label. Under `feeds`, the default type is `Project`. Set `type: Community` for independent publishers or `type: Releases` for a release feed. Releases require both `home` and `name`. Java adds the project name to release titles before applying topic rules and checking for duplicates. Substack publications appear as newsletters.
 
 A positive weight multiplies relevance. The optional filters match case-insensitive substrings of title or text. Any include term qualifies, any exclude term vetoes. Site-wide [topic rules](config/topics.yml) use whole words and context to distinguish Java from JavaScript and agent skills from ordinary job skills.
 
@@ -87,7 +97,7 @@ To test a project URL, export `SITE_URL=https://myfear.github.io` and `QUARKUS_H
 
 - Run `jbang newsroom/Plan.java` to see the latest cutoff. Pass an ID such as `2026-12-16-berlin` to check a particular edition. Run `GITHUB_EVENT_NAME=schedule jbang newsroom/Plan.java` to preview automatic catch-up. Planning reads the clock and the edition directory without contacting any publisher or editor.
 - Run `jbang newsroom/Checks.java` for offline tests of the planner, collector, ranking, editor output, atomic saves and saved URL fingerprints.
-- Run `jbang newsroom/Newsroom.java feeds` to check the live sources without calling Bob.
+- Run `jbang newsroom/Newsroom.java feeds` to check the live sources without calling Bob. Add `--save-sample` to replace the saved directory counts after a successful check, then repeat the build steps.
 - After `prepare`, optionally run `node --test tests/brief-search.test.mjs` with Node.js 24 or newer to exercise browser search locally. It uses the same Lunr 2.3.9 file that JBang extracts from the pinned Maven artifact. There is no npm install for site builds or tests.
 
 ### Private editorial review

@@ -97,7 +97,7 @@ final class Feeds {
             String kind = group.equals("feeds") ? "feed" : group;
             for (var row : config.get(group)) {
                 JsonNode entry = row.isTextual() ? object().put("url", row.textValue()) : row;
-                settings(entry, "url", "enabled", "weight", "include", "exclude", "rss2json");
+                settings(entry, "url", "enabled", "weight", "include", "exclude", "rss2json", "name", "home", "type");
                 if (entry.has("enabled")) {
                     if (!entry.get("enabled").isBoolean()) throw new IllegalArgumentException("Expected enabled boolean");
                     if (!entry.get("enabled").asBoolean()) continue;
@@ -116,6 +116,22 @@ final class Feeds {
                 }
                 if (!seen.add(url.toString())) throw new IllegalArgumentException("Duplicate source " + url);
                 var source = object().put("kind", kind).put("url", url.toString()).put("weight", weight);
+                if (entry.has("name")) {
+                    Editorial.plain(entry.get("name").textValue(), 1, 100);
+                    source.set("name", entry.get("name"));
+                }
+                if (entry.has("home")) {
+                    source.put("home", Fetch.publicUrl(entry.get("home").textValue()).toString());
+                }
+                if (entry.has("type") && (!kind.equals("feed")
+                        || !List.of("Project", "Community", "Releases").contains(entry.get("type").asText()))) {
+                    throw new IllegalArgumentException("Expected Project, Community or Releases for a feed");
+                }
+                String type = entry.path("type").asText(kind.equals("substack") ? "Newsletter" : "Project");
+                if (type.equals("Releases") && (!source.has("name") || !source.has("home"))) {
+                    throw new IllegalArgumentException("Release feeds need a project name and release page");
+                }
+                source.put("type", type);
                 if (entry.has("rss2json")) {
                     if (!entry.get("rss2json").isBoolean() || !kind.equals("substack")
                             || !url.getHost().matches("[a-z0-9-]+\\.substack\\.com")) {
@@ -289,6 +305,7 @@ final class Feeds {
         if (publisher.isEmpty() || entries.isEmpty() || entries.size() > 1500) {
             throw new IOException("Expected an RSS or Atom feed with 1–1500 entries");
         }
+        publisher = source.path("name").asText(publisher);
         String kind = source.path("kind").asText();
         URI base = Fetch.publicUrl(source.path("url").asText());
         var ids = new HashSet<String>();
@@ -304,6 +321,10 @@ final class Feeds {
             String guid = text(entry, "guid", "id");
             String id = hash(url.getHost() + "\n" + (guid.isEmpty() ? url.toString() : guid));
             if (title.isEmpty() || ids.contains(id) || urls.contains(url)) continue;
+            // GitHub often supplies just a version. Keep the project in scope for matching and deduplication.
+            if (source.path("type").asText().equals("Releases")) {
+                title = publisher + " release " + title;
+            }
             String html = text(entry, "content:encoded", "content", "description", "summary");
             var item = article(html, false, kind.equals("substack"));
             String combined = (title + " " + item.path("text").asText()).toLowerCase(Locale.ROOT);
@@ -404,6 +425,11 @@ final class Feeds {
         }
     }
 
+    @FunctionalInterface
+    private interface FeedReader {
+        Feed since(Instant start) throws IOException;
+    }
+
     private static Collected read(ObjectNode source, Instant since, Instant until, boolean validate, Fetch.Downloader get,
             ObjectNode daily) {
         String url = source.get("url").asText();
@@ -414,14 +440,29 @@ final class Feeds {
             Feed feed;
             if (kind.equals("hn")) {
                 feed = hackerNews(since, until, get);
-            } else if (daily != null && DailyFeeds.enabled(source)) {
-                report.put("via", "rss2json");
-                feed = DailyFeeds.read(daily, source, validate ? Instant.MIN : since, until);
             } else {
-                var response = get.get(url, Fetch.FEED);
-                canonical = response.url().toString();
-                Instant low = (validate || kind.equals("related")) ? Instant.MIN : since;
-                feed = parseFeed(response.body(), source.deepCopy().put("url", canonical), low, until);
+                FeedReader reader;
+                if (daily != null && DailyFeeds.enabled(source)) {
+                    report.put("via", "rss2json");
+                    reader = start -> DailyFeeds.read(daily, source, start, until);
+                } else {
+                    var response = get.get(url, Fetch.FEED);
+                    canonical = response.url().toString();
+                    var resolved = source.deepCopy().put("url", canonical);
+                    reader = start -> parseFeed(response.body(), resolved, start, until);
+                }
+                feed = reader.since(validate || kind.equals("related") ? Instant.MIN : since);
+                if (!kind.equals("related")) {
+                    // Reuse the response but keep older duplicate IDs and malformed entries out of edition selection.
+                    Instant start = until.minus(Duration.ofDays(90));
+                    try {
+                        var sample = validate ? feed : reader.since(start);
+                        report.set("sample", SourceDirectory.counts(sample.items(), start, until));
+                    } catch (IOException e) {
+                        report.put("warning", "Could not read the older entries for the source directory");
+                    }
+                    feed.items().forEach(item -> item.put("sourceFeed", url));
+                }
             }
             var items = feed.items();
             items.sort(Comparator.comparing((ObjectNode i) -> i.get("published").asText()).reversed());
@@ -501,7 +542,7 @@ final class Feeds {
         }
     }
 
-    static void validate() throws Exception {
+    static void validate(boolean saveSample) throws Exception {
         Instant until = Instant.now();
         var reports = collect(until.minus(Duration.ofHours(6)), until, true).reports;
         for (var report : reports) System.out.println(Newsroom.JSON.writeValueAsString(report));
@@ -509,5 +550,6 @@ final class Feeds {
         if (reports.isEmpty() || reports.stream().anyMatch(report -> report.has("error"))) {
             throw new IOException("Feed validation failed");
         }
+        if (saveSample) SourceDirectory.save(reports, until);
     }
 }

@@ -4,6 +4,7 @@ import java.net.InetAddress;
 import java.net.URI;
 import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -168,10 +169,16 @@ final class FeedTests {
         var stored = Newsroom.JSON.createObjectNode().put(url, atom);
         Fetch.Downloader offline = (address, resource) -> { throw new AssertionError("Unexpected network request"); };
         var cached = Feeds.collect(START, END, false, List.of(source), offline, stored);
+        check(cached.reports().getFirst().path("sample").path("entries").asInt() == 2,
+                "The daily sample sees older entries without admitting future ones");
         check(cached.items().size() == 1 && cached.items().getFirst().get("url").asText()
                 .equals("https://letters.substack.com/p/original") && cached.items().getFirst().path("publisher").asText()
                 .equals("Letters") && cached.reports().getFirst().path("canonical").asText().equals(url),
                 "Late arrival, original link, publisher and cutoff");
+        var invalidHistory = stored.deepCopy().put(url, atom.replace("/p/old", "https://other.example/old"));
+        var isolated = Feeds.collect(START, END, false, List.of(source), offline, invalidHistory);
+        check(isolated.items().size() == 1 && !isolated.reports().getFirst().has("sample"),
+                "A bad link outside the edition window only affects the directory sample");
         var reused = Feeds.collect(START, END, true, List.of(source), offline, stored);
         check(reused.reports().getFirst().path("via").asText().equals("rss2json")
                 && reused.items().size() == 2, "Validation reuses all available history");
@@ -339,8 +346,61 @@ final class FeedTests {
         check(results.equals(input), "Registry order");
     }
 
+    private static void directory() throws Exception {
+        var releases = Feeds.sources(Newsroom.YAML.readTree("""
+                feeds:
+                  - url: https://github.com/modelcontextprotocol/java-sdk/releases.atom
+                    name: MCP Java SDK
+                    type: Releases
+                    home: https://github.com/modelcontextprotocol/java-sdk/releases
+                  - url: https://github.com/langchain4j/langchain4j/releases.atom
+                    name: LangChain4j
+                    type: Releases
+                    home: https://github.com/langchain4j/langchain4j/releases
+                """));
+        reject(() -> Feeds.sources(Newsroom.YAML.readTree("feeds: [{url: https://a.example, type: Releases}]")));
+        reject(() -> Feeds.sources(Newsroom.YAML.readTree("feeds: [{url: https://a.example, home: 'file:///tmp'}]")));
+        String atom = """
+                <feed xmlns="http://www.w3.org/2005/Atom"><title>Release notes</title>
+                <entry><title>v2.1.0</title><link href="/latest"/><updated>2026-12-11T00:00:00Z</updated></entry>
+                <entry><title>v2.0.0</title><link href="/prior"/><updated>2026-12-10T00:00:00Z</updated></entry>
+                <entry><title>v1.0.0</title><link href="/old"/><updated>2026-09-12T00:00:00Z</updated></entry>
+                </feed>
+                """;
+        var result = Feeds.collect(START, END, false, releases, (url, resource) ->
+                new Fetch.Page(URI.create(url), "application/atom+xml", atom));
+        var stats = result.reports().getFirst().get("sample");
+        check(stats.path("entries").asInt() == 2 && stats.path("matched").asInt() == 2
+                && stats.path("topics").path("MCP").asInt() == 2 && stats.path("topics").path("Java").asInt() == 2,
+                "Count every matching topic but each feed entry only once, within 90 days");
+        var first = result.items().getFirst();
+        check(result.items().size() == 2 && first.get("title").asText().equals("MCP Java SDK release v2.1.0")
+                && result.items().getLast().path("publisher").asText().equals("LangChain4j"),
+                "Only current releases qualify for the edition, with project names");
+        check(SourceDirectory.from(first, releases.getFirst()) && !SourceDirectory.from(first, releases.getLast()),
+                "Two GitHub feeds must not share briefs");
+        check(!SourceDirectory.from(first.deepCopy().put("kind", "hn"), releases.getFirst()),
+                "Hacker News discovery stays separate");
+        var root = Files.createTempDirectory("news-source-test-");
+        try {
+            var file = root.resolve("sample.json");
+            var reports = result.reports();
+            reports.getLast().put("error", "Unavailable");
+            SourceDirectory.save(file, reports, END);
+            var saved = Newsroom.JSON.readTree(file.toFile());
+            check(saved.path("feeds").size() == 1
+                    && saved.path("feeds").path(releases.getFirst().get("url").asText()).equals(stats)
+                    && !saved.toString().contains("v2.1.0"), "Persist only aggregate counts for available feeds");
+            SourceDirectory.save(file, reports, START);
+            check(saved.equals(Newsroom.JSON.readTree(file.toFile())), "Historical editions preserve newer counts");
+        } finally {
+            Editorial.deleteTree(root);
+        }
+    }
+
     static void run() throws Exception {
         registry();
+        directory();
         transport();
         daily();
         comparison();

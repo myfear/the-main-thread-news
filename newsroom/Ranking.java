@@ -218,7 +218,7 @@ final class Ranking {
         return count >= 4 && count >= 0.8 * Math.max(a.path("terms").size(), b.path("terms").size());
     }
 
-    private static ObjectNode classify(ObjectNode item, Instant until, boolean related) {
+    static ObjectNode classify(ObjectNode item, Instant until, boolean related) {
         String kind = item.path("kind").asText();
         if (item.path("title").asText("").isBlank() || item.path("paywall").asBoolean()
                 || item.path("podcast").asBoolean() || (!related && kind.equals("related"))) {
