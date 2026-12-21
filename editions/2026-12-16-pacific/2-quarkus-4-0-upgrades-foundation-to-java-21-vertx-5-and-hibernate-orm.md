@@ -1,5 +1,7 @@
 ---
 title: "Quarkus 4.0 Upgrades Foundation to Java 21 Vertx 5 and Hibernate ORM 8"
+searchTitle: "Quarkus 4.0 moves to Java 21 and Hibernate ORM 8"
+description: "Quarkus 4.0 sets Java 21 as the runtime baseline and brings Vert.x 5, Jackson 3 and Hibernate ORM 8 to the stack."
 edition: "2026-12-16-pacific"
 publisher: "Quarkus - Supersonic Subatomic Java"
 published: "2026-12-16T00:00:00.000Z"

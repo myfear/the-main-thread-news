@@ -6,17 +6,35 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>{=page.title}{#if page.data.link != '/'} | {=site.title}{/if}</title>
-  <meta name="description" content="{=page.description}">
-  {#if page.data.link == '404.html'}
-    <meta name="robots" content="noindex">
-  {#else}
-    <link rel="canonical" href="{=page.url.absolute}">
+  <title>{=page.data.searchTitle}</title>
+  {#seoDescription pageDescription=page.description siteDescription=site.description /}
+  <meta property="og:site_name" content="{=site.title}">
+  <meta property="og:title" content="{=page.title}">
+  <meta property="og:type" content="{#if page.data.story??}article{#else}website{/if}">
+  <meta name="twitter:title" content="{=page.title}">
+  {#let image=site.image('og.png').absolute alt='The Main Thread News — Java, Quarkus and Applied AI'}
+    <meta property="og:image" content="{=image}">
+    <meta property="og:image:type" content="image/png">
+    <meta property="og:image:width" content="1200">
+    <meta property="og:image:height" content="630">
+    <meta property="og:image:alt" content="{=alt}">
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:image" content="{=image}">
+    <meta name="twitter:image:alt" content="{=alt}">
+  {/let}
+  {#seoRobots page /}
+  {#if page.data.link != '404.html'}
+    {#seoUrl url=page.url /}
   {/if}
   <link rel="alternate" type="application/rss+xml" title="{=site.title}" href="{=root}rss.xml">
   <link rel="icon" href="{=root}thread.svg" type="image/svg+xml">
   <link rel="preload" href="{=root}fonts/newsreader-normal.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="{=root}news.css">
+  {#if page.data.story??}
+    <script type="application/ld+json">{=page.data.jsonLd.raw}</script>
+    {#bundle key="share" /}
+  {/if}
+  <script type="module" src="{=root}follow.js"></script>
   <script type="module" src="{=root}search.js"></script>
 </head>
 <body>
@@ -26,9 +44,13 @@
       <a class="mark" href="{=root}" aria-label="Front page"><img src="{=root}thread.svg" alt="" width="34" height="31"></a>
       <nav aria-label="Publication">{#include partials/nav /}</nav>
       <button id="open" aria-label="Search" aria-controls="search-panel" aria-expanded="false" hidden>{#include partials/icon name='search' /}<span>Search</span></button>
-      <a class="subscribe" href="https://www.the-main-thread.com/subscribe" aria-label="Subscribe to The Main Thread newsletter">Subscribe{#include partials/icon name='external' /}</a>
+      <a class="newsletter" href="https://www.the-main-thread.com/subscribe" aria-label="Newsletter subscription for The Main Thread">Newsletter{#include partials/icon name='external' /}</a>
+      {#include partials/follow /}
     </div>
     <a class="masthead" href="{=root}">The Main Thread <i>News</i></a>
+    {#if page.data.link == '/'}
+      <p class="strapline">Java, the JVM and AI tools for developers. Up to five briefs per edition.</p>
+    {/if}
     <nav class="topics" aria-label="Topics">
       <a href="{=root}"{#if page.data.link == '/'} aria-current="page"{/if}>Latest</a>
       {#for topic in site.data.topics}
@@ -41,6 +63,7 @@
   <footer>
     <a class="imprint" href="{=root}">The Main Thread <i>News</i></a>
     <nav aria-label="Footer">{#include partials/nav /}
+      <a href="https://www.the-main-thread.com/subscribe">Newsletter{#include partials/icon name='external' /}</a>
       <a href="{=root}rss.xml">{#include partials/icon name='rss' /} RSS</a>
     </nav>
     <p>Briefs drafted with IBM Bob Shell. <a href="{=root}about/">Our editorial process</a></p>

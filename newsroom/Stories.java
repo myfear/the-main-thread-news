@@ -19,6 +19,12 @@ final class Stories {
         var meta = (ObjectNode) Newsroom.YAML.readTree(text.substring(4, split));
         String body = text.substring(split + 6, text.length() - 1);
         Editorial.checkCopy(meta.path("title").textValue(), body);
+        if (meta.has("searchTitle")) {
+            Editorial.plain(meta.get("searchTitle").textValue(), 12, 75);
+        }
+        if (meta.has("description")) {
+            Editorial.plain(meta.get("description").textValue(), 40, 180);
+        }
         Editorial.plain(meta.path("publisher").textValue(), 1, 160);
         Instant cutoff = Newsroom.slot(edition);
         var tags = meta.path("tags");

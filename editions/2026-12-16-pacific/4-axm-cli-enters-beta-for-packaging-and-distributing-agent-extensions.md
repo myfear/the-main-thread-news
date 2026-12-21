@@ -1,5 +1,7 @@
 ---
 title: "AXM CLI Enters Beta for Packaging and Distributing Agent Extensions"
+searchTitle: "AXM CLI beta bundles extensions for coding agents"
+description: "AXM packages skills, MCP configurations, hooks and subagents for distribution through Git or the AgentXM registry."
 edition: "2026-12-16-pacific"
 publisher: "axm.sh"
 published: "2026-12-15T19:22:13.000Z"

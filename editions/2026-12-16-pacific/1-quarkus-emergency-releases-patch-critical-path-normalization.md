@@ -1,5 +1,7 @@
 ---
 title: "Quarkus Emergency Releases Patch Critical Path Normalization Bypasses"
+searchTitle: "Quarkus patches two path authorization bypasses"
+description: "Quarkus 4.0.2.1, 3.40.2.1 and 3.33.5.1 address two path authorization bypasses. The release notes explain how ambiguous paths are handled."
 edition: "2026-12-16-pacific"
 publisher: "Quarkus - Supersonic Subatomic Java"
 published: "2026-12-16T00:00:00.000Z"

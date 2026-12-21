@@ -12,7 +12,7 @@
     <h2>Two mornings and a late feed</h2>
     <p>The two cutoffs are 7:13 a.m. in Berlin and 7:17 a.m. in Los Angeles, each in local time. If GitHub starts the job ten minutes late, <a href="{=source}newsroom/Plan.java">Plan.java{#include partials/icon name='external' /}</a> uses the scheduled cutoff. If the edition directory already exists, the job stops before it fetches a single story.</p>
     <p>Say a project publishes a release announcement at 7:10 in Berlin. At 7:13 the feed doesn’t have it. At 7:20 it does, with a publication time of 7:10. If the Pacific edition picked up only entries dated after the Berlin cutoff, it would miss the announcement, too.</p>
-    <p>So for the feeds we read directly, the <a href="{=source}newsroom/Newsroom.java">collector{#include partials/icon name='external' /}</a> starts looking twelve hours before the previous cutoff. Hacker News uses the same window. When you see “On Hacker News” next to a date, that’s when somebody submitted the link. The article itself can be considerably older.</p>
+    <p>So for the feeds we read directly, the <a href="{=source}newsroom/Newsroom.java">collector{#include partials/icon name='external' /}</a> starts looking twelve hours before the previous cutoff. Hacker News uses the same window. When you see “Submitted to Hacker News” next to a date, that’s when somebody submitted the link. The article itself can be considerably older.</p>
 
     <h2 id="daily-feeds">Why a newsletter can turn up a day later</h2>
     <p>Suppose the author of <em>Artificial Code</em> publishes at 6 a.m. in Berlin. That’s more than an hour before the Berlin cutoff, but the post can miss both editions that day.</p>

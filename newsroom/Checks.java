@@ -89,9 +89,21 @@ public class Checks {
         System.out.println("Created synthetic edition " + id);
     }
 
+    private static void searchPreview() {
+        String lead = "Library 2.4.1 adds a new `configure()` method for Java clients.";
+        var brief = Newsroom.JSON.createObjectNode().put("title", "Java clients gain a configuration method")
+                .put("body", lead + " Other clients are unchanged.");
+        check(Site.description(brief).equals(lead.replace("`", "")), "Use the intact opening sentence");
+        brief.put("body", "A long sentence with " + "many words ".repeat(20) + "and an important condition.");
+        check(Site.description(brief).equals(brief.get("title").asText()), "Never truncate a condition");
+        brief.put("description", "A custom summary takes precedence over the generated description.");
+        check(Site.description(brief).equals(brief.get("description").asText()), "Use the saved summary");
+    }
+
     public static void main(String[] args) throws Exception {
         plan();
         catchUp();
+        searchPreview();
         FeedTests.run();
         System.out.println("Source registry, transport, feed parsing, discovery and concurrency passed");
         EditorialTests.run();

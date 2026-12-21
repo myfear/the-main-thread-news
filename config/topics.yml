@@ -3,25 +3,37 @@
 # The highest matching weight matters most. Repeating keywords has no effect.
 topics:
   Java:
+    heading: Java and JVM news
+    description: Follow JDK changes, JVM libraries and Spring releases. See what changed in each edition and read the original announcements.
     weight: 5
     terms: [Java, JVM, OpenJDK, JDK, JEP, GraalVM, Jakarta EE, JavaFX, Spring AI, Spring Boot, Project Loom, Project Valhalla]
   Quarkus:
+    heading: Quarkus releases and security fixes
+    description: Check Quarkus version changes, migration requirements and security fixes against the original release notes.
     weight: 5
     terms: [Quarkus, SmallRye, Quarkiverse]
   LangChain4j:
+    heading: LangChain4j news
+    description: Follow LangChain4j releases, model integrations and changes to the Java APIs for building AI applications.
     weight: 5
     terms: [LangChain4j]
   Agents:
+    heading: AI coding agent news
+    description: Follow coding agent releases, developer workflows and changes to the tools agents use to write and test code.
     weight: 3
     terms: [coding agent, coding agents, agentic coding, agentic workflow, agentic workflows, agent harness, agent harnesses, agent SDK, agent2agent, IBM Bob, Bob Shell]
     ambiguous: [agent, agents, agentic, A2A]
     context: [LLM, LLMs, MCP, SDK, CLI, sandbox, API, tools, tool use, tool calling, debugger, harness, inference, evals, coding, runtime, orchestration, IDE, Claude Code, Codex]
   MCP:
+    heading: Model Context Protocol news
+    description: Track MCP servers, clients, SDK releases and authentication changes. Each brief links to the original project or announcement.
     weight: 3
     terms: [Model Context Protocol]
     ambiguous: [MCP]
     context: [server, servers, client, clients, proxy, gateway, inspector, SDK, protocol, transport, OAuth, CLI, tool, tools, AI, LLM, agents, agent, Claude, Codex, Quarkus, Spring AI]
   Skills:
+    heading: Agent skills and SKILL.md news
+    description: See how teams write, package and share agent skills across coding tools. Browse dated briefs and check the original projects.
     weight: 3
     terms: [agent skill, agent skills, SKILL.md, Claude Skills, Codex skills]
     ambiguous: [skills]

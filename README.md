@@ -6,7 +6,11 @@ The [source directory](config/sources.yml) combines project blogs, Hacker News a
 
 ## Read an edition
 
+Select **Follow News via RSS** in the header to open the [News feed](https://news.the-main-thread.com/rss.xml) or copy its address into a feed reader. The panel and feed link work without JavaScript. **Newsletter** opens [The Main Thread subscription](https://www.the-main-thread.com/subscribe) for longer articles.
+
 The front page shows the latest edition in full, followed by headlines and publishers from up to five earlier editions. Each topic page leads with its newest matching edition and lists all earlier matches. Select a headline to open the permanent brief. Use the publisher link beneath the headline of a full brief to read the original. On a phone, expand the headline count to jump to a brief in the latest edition.
+
+The [Java page](https://news.the-main-thread.com/topics/java/) highlights up to three recent editions, one lead per edition. It shows the selection when at least two editions cover Java in the seven days ending with the latest issue.
 
 Search checks headlines, publisher names, tags and article text. Try `Foojay` to find briefs from that publisher. Enter a topic such as `Java` to see its count and a link to all tagged briefs. A query such as `Java Foojay` lists briefs matching both terms first. Expand **Partial matches** for results containing just one term. Use Back to return to the selected result.
 
@@ -60,6 +64,14 @@ jwebserver -b 127.0.0.1 -p 8000 -d "$PWD/target/roq"
 ```
 
 Open [localhost](http://localhost:8000/). The [Qute layouts](templates/layouts) and [partials](templates/partials) render the structured front matter prepared by Java. [Quarkus](https://quarkus.io/guides/) 3.40.1.2 and Roq 2.2.1 export the site to `target/roq/`. The [verifier](newsroom/Verify.java) compares the exported pages with the saved Markdown and checks navigation, bylines, links, search, RSS and the sitemap. With no editions, the home page shows a first-edition notice.
+
+Each topic has a heading and description in [topics.yml](config/topics.yml). Empty topics remain available in the navigation. They carry `noindex` and stay out of the sitemap until their first brief.
+
+Briefs can set `searchTitle` (12–75 characters) and `description` (40–180 characters) in Markdown front matter. Otherwise the generator uses the headline for the page title and a complete opening sentence for the description, falling back to the headline when the sentence is outside that range. Search indexes the full text. The visible headline, RSS entry and social title retain the original headline.
+
+The [layout](templates/layouts/shell.html) includes a [shared masthead image](public/images/og.png) for Open Graph and X cards. Briefs also carry `NewsArticle` JSON-LD with the edition date, publisher, full headline, source and permanent URL. The edition cutoff is a scheduling time. Only the day is used for publication. The verifier checks these fields, the feed address and the 1200 × 630 social image.
+
+Individual briefs have [sharing links](templates/partials/share.html) for LinkedIn, Mastodon, Bluesky and email. They share the permanent News URL and work without JavaScript. **Copy link** uses the clipboard when available and selects the URL for manual copying if access fails.
 
 To test a project URL, export `SITE_URL=https://myfear.github.io` and `QUARKUS_HTTP_ROOT_PATH=/the-main-thread-news` before all three build steps. The [validation workflow](.github/workflows/validate.yml) uses this path and adds a synthetic story in its isolated checkout.
 
@@ -120,3 +132,4 @@ To recover an older gap, open **Actions → Morning editions → Run workflow** 
 Set `news.the-main-thread.com` in **Settings → Pages** before adding the DNS record. Create only a `news` CNAME pointing to `myfear.github.io.`. Leave the apex and `www` records in place. Once GitHub validates DNS and issues the certificate, enable HTTPS and rebuild to refresh canonical links and RSS. Follow [GitHub's custom domain guide](https://docs.github.com/en/pages/configuring-a-custom-domain-for-your-github-pages-site/managing-a-custom-domain-for-your-github-pages-site). The workflow takes the origin and base path from GitHub Pages.
 
 The locally hosted Newsreader and Libre Franklin fonts include their OFL licenses in [public/fonts](public/fonts).
+Quarkus Web Bundler builds the [sharing controls](web/share) from the Font Awesome Free 7.3.1 Maven dependency. Only brief pages load the local Brands font. Its [license](public/fonts/fontawesome-LICENSE.txt) ships with the site. No CDN or social network scripts are involved.

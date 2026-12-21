@@ -1,0 +1,14 @@
+<details class="follow">
+  <summary aria-label="Follow News via RSS">{#include partials/icon name='rss' /}<span>Follow <span>News via</span></span> RSS</summary>
+  <div class="feed-panel">
+    <p>Get the Berlin and Pacific editions in your feed reader.</p>
+    <label for="feed-url">News feed address</label>
+    <textarea id="feed-url" readonly rows="2" spellcheck="false">{=site.url('rss.xml').absolute}</textarea>
+    <div class="feed-actions">
+      <a href="{=site.data.root}rss.xml">Open RSS feed{#include partials/icon name='external' /}</a>
+      <button type="button" id="copy-feed" hidden>Copy feed URL</button>
+    </div>
+    <div class="feed-status" role="status"></div>
+    <a class="mobile-newsletter" href="https://www.the-main-thread.com/subscribe">Subscribe to The Main Thread newsletter{#include partials/icon name='external' /}</a>
+  </div>
+</details>

@@ -1,5 +1,7 @@
 ---
 title: Pointsman gateway routes Java app traffic across AI models with opt-in bandits
+searchTitle: "Pointsman routes Java requests across AI models"
+description: "The Pointsman gateway keeps provider credentials out of Java clients and supports fixed routing or an optional adaptive policy."
 edition: 2026-12-16-berlin
 publisher: foojay.io - Friends Of OpenJDK
 published: 2026-12-16T00:00:00.000Z
