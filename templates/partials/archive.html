@@ -1,0 +1,33 @@
+<div class="title archive-heading">
+  <h1>{=page.title}</h1>
+  {#if page.data.earlierMonth??}
+    <a href="#month-{=page.data.earlierMonth}">Earlier months {#include partials/icon name='arrow' /}</a>
+  {/if}
+</div>
+{#for month in page.data.months}
+  <details class="archive-month" id="month-{=month.id}"{#if month_isFirst} open{/if}>
+    <summary>
+      <h2>
+        <time datetime="{=month.id}">{=month.label}</time>
+        <span>{=month.total} {#if month.total == 1}edition{#else}editions{/if}</span>
+      </h2>
+    </summary>
+    {#for day in month.days}
+      <div class="archive-day">
+        <h3><time datetime="{=day.id}">{=day.label}</time></h3>
+        {#for edition in day.editions}
+          <section id="edition-{=edition.id}">
+            <h4>{#include partials/icon name='sunrise' /}{=edition.morning}<span class="sr">, {=edition.fullDate}</span></h4>
+            {#include partials/headlines edition=edition /}
+          </section>
+        {/for}
+      </div>
+    {/for}
+  </details>
+{#else}
+  <div class="prose empty">
+    <h2>No briefs yet</h2>
+    <p>The first edition is in preparation. Follow the <a href="{=site.data.root}rss.xml">RSS feed</a> for new briefs.</p>
+    <p><a href="{=site.data.root}sources/">Browse our sources</a></p>
+  </div>
+{/for}

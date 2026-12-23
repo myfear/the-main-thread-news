@@ -12,6 +12,8 @@ The RSS channel uses a [144 × 144 version of the four-thread logo](public/image
 
 The front page shows the latest edition in full, followed by headlines and publishers from up to five earlier editions. Each topic page leads with its newest matching edition and lists all earlier matches. Select a headline to open the permanent brief. Use the publisher link beneath the headline of a full brief to read the original. On a phone, expand the headline count to jump to a brief in the latest edition.
 
+The [archive](https://news.the-main-thread.com/archive/) opens with the latest month. **Earlier months** skips to the older issues when available. Select a month to show or hide its daily headlines. **View edition** on a brief takes you straight to its Berlin or Pacific edition.
+
 The [Java page](https://news.the-main-thread.com/topics/java/) highlights up to three recent editions, one lead per edition. It shows the selection when at least two editions cover Java in the seven days ending with the latest issue.
 
 Search checks headlines, publisher names, tags and article text. Try `Foojay` to find briefs from that publisher. Enter a topic such as `Java` to see its count and a link to all tagged briefs. A query such as `Java Foojay` lists briefs matching both terms first. Expand **Partial matches** for results containing just one term. Use Back to return to the selected result.
@@ -82,6 +84,8 @@ Each topic has a heading and description in [topics.yml](config/topics.yml). Emp
 The [tab icon](public/favicon.svg) uses the four threads from the masthead. The ICO fallback contains 16, 32 and 48 pixel versions. The Apple touch icon (180 pixels) and [manifest icons](public/site.webmanifest) (192 and 512 pixels) use square corners so the device can apply its own mask. All icons ship with the static site.
 
 Briefs can set `searchTitle` (12–75 characters) and `description` (40–180 characters) in Markdown front matter. Otherwise the generator uses the headline for the page title and a complete opening sentence for the description, falling back to the headline when the sentence is outside that range. Search indexes the full text. The visible headline, RSS entry and social title retain the original headline.
+
+New briefs use `/briefs/YYYY-MM-DD-region-slug/`. The newsroom limits the headline slug to 42 characters, including any numeric suffix needed to distinguish briefs in the same edition. Rebuilds use the saved Markdown filename, so editing a headline leaves its URL unchanged. Keep published filenames intact.
 
 [Roq OG Card](https://iamroq.dev/docs/) renders one 1200 × 630 PNG per brief at `/og/briefs/<slug>.png` during the build. The [SVG template](templates/og-card/brief.svg) combines the masthead, headline, first topic and edition date. RSS, Open Graph, X and `NewsArticle` JSON-LD share the same image URL. The [layout](templates/layouts/shell.html) keeps the [shared masthead image](public/images/og.png) for other pages. Cards appear only in previews.
 

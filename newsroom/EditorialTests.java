@@ -277,8 +277,45 @@ final class EditorialTests {
             var saved = Editorial.save(root, EDITION, mixed, candidates, List.of(), until, rejected);
             check(saved.equals(List.of(first, last)) && rejected.equals(reasons), "Keep valid briefs in draft order");
             var stories = Stories.read(root);
-            check(stories.size() == 2 && Files.exists(root.resolve(EDITION).resolve("2-a-different-quarkus-test-runner-configuration.md")),
+            check(stories.size() == 2 && Files.exists(root.resolve(EDITION).resolve("2-different-quarkus-test-runner.md")),
                     "Only accepted briefs reach the edition, numbered without gaps");
+        } finally {
+            Editorial.deleteTree(root);
+        }
+    }
+
+    private static void permalinks() throws Exception {
+        var root = Files.createTempDirectory("editorial-permalinks-");
+        try {
+            var first = candidate();
+            var second = candidate().put("url", "https://example.org/second");
+            var third = candidate().put("url", "https://example.org/third");
+            var fourth = candidate().put("url", "https://example.org/fourth");
+            var items = List.of(first, second, third, fourth);
+            var until = Newsroom.slot(EDITION);
+            reject(() -> Editorial.save(root, EDITION, edition(brief(first), brief(second)),
+                    items, List.of(), until, new ArrayList<>()));
+
+            String prefix = "Quarkus test runner configuration settings for ";
+            var drafts = edition(brief(first).put("title", prefix + "Linux"),
+                    brief(second).put("title", prefix + "macOS"),
+                    brief(third).put("title", "A guide to the Quarkus test runner for Java"),
+                    brief(fourth).put("title", "X".repeat(50) + " test runner"));
+            Editorial.save(root, EDITION, drafts, items, List.of(), until, new ArrayList<>());
+            var saved = Stories.read(root);
+            String base = "/briefs/" + EDITION + "-";
+            check(saved.stream().map(story -> story.get("path").asText()).toList().equals(List.of(
+                    base + "quarkus-test-runner-configuration-settings/",
+                    base + "quarkus-test-runner-configuration-2/",
+                    base + "guide-quarkus-test-runner-java/",
+                    base + "x".repeat(42) + "/")), "Short, distinct slugs within one edition");
+            check(saved.getFirst().get("title").asText().equals(prefix + "Linux"), "Keep the complete headline");
+
+            var dir = root.resolve(EDITION);
+            String legacy = "quarkus-test-runner-configuration-settings-for-linux";
+            Files.move(dir.resolve("1-quarkus-test-runner-configuration-settings.md"), dir.resolve("1-" + legacy + ".md"));
+            check(Stories.read(root).getFirst().get("path").asText().equals(base + legacy + "/"),
+                    "Rebuilds must preserve existing filename-based permalinks");
         } finally {
             Editorial.deleteTree(root);
         }
@@ -317,6 +354,7 @@ final class EditorialTests {
         selection();
         wrapping();
         partialEdition();
+        permalinks();
         saving();
     }
 }

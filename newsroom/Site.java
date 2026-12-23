@@ -9,6 +9,7 @@ import java.nio.file.StandardCopyOption;
 import java.text.ListFormat;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.YearMonth;
 import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
@@ -24,6 +25,7 @@ import javax.xml.stream.XMLStreamException;
 import javax.xml.stream.XMLStreamWriter;
 
 import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 
 /** Prepare structured front matter for Roq. Qute owns the HTML and escaping. */
@@ -32,6 +34,8 @@ final class Site {
     private static final String MEDIA = "http://search.yahoo.com/mrss/";
     private static final DateTimeFormatter SHORT = DateTimeFormatter.ofPattern("MMM d, uuuu", Locale.US);
     private static final DateTimeFormatter FULL = DateTimeFormatter.ofPattern("EEEE, MMMM d, uuuu", Locale.US);
+    private static final DateTimeFormatter MONTH = DateTimeFormatter.ofPattern("MMMM uuuu", Locale.US);
+    private static final DateTimeFormatter DAY = DateTimeFormatter.ofPattern("EEEE, MMM d", Locale.US);
     private static final DateTimeFormatter RSS_DATE =
             DateTimeFormatter.ofPattern("EEE, dd MMM uuuu HH:mm:ss 'GMT'", Locale.US).withZone(ZoneOffset.UTC);
     private static final Map<String, String> PUBLISHERS = Map.ofEntries(
@@ -98,7 +102,7 @@ final class Site {
         var alternatives = ListFormat.getInstance(Locale.US, ListFormat.Type.OR, ListFormat.Style.FULL);
         home.put("hint", examples.isEmpty() ? "No briefs yet." : "Try " + alternatives.format(examples) + ".");
         listing(home, stories);
-        listing(section("Archive", "archive/", "Find past Berlin and Pacific editions by date."
+        listing(section("Archive", "archive/", "Browse Berlin and Pacific editions by month and day."
                 + " Open a headline for the brief, its source and related topics.")
                 .put("searchTitle", "Berlin and Pacific edition archive | " + BRAND), stories);
         var sources = section("Sources", "sources/", "Browse the project feeds, community publications and"
@@ -214,18 +218,19 @@ final class Site {
 
     private void listing(ObjectNode data, List<ObjectNode> stories) throws IOException {
         String link = data.get("link").asText();
+        boolean archive = link.equals("archive/");
         var groups = new LinkedHashMap<String, List<ObjectNode>>();
         for (var story : stories) {
             groups.computeIfAbsent(story.get("edition").asText(), k -> new ArrayList<>()).add(story);
         }
-        var editions = data.putArray("editions");
+        var editions = Newsroom.JSON.createArrayNode();
         for (var group : groups.entrySet()) {
             if (link.equals("/") && editions.size() == 6) {
                 break;
             }
             var edition = dateline(group.getKey());
             var items = group.getValue();
-            if (editions.isEmpty() && !link.equals("archive/")) {
+            if (editions.isEmpty() && !archive) {
                 fullEdition(edition, items);
             } else {
                 var headlines = edition.putArray("headlines");
@@ -235,7 +240,37 @@ final class Site {
             }
             editions.add(edition);
         }
-        sectionPage(data.put("hasEditions", !editions.isEmpty()), "editions");
+        if (archive) {
+            var months = archiveMonths(editions);
+            data.set("months", months);
+            if (months.size() > 1) {
+                data.put("earlierMonth", months.get(1).get("id").asText());
+            }
+            sectionPage(data, "archive");
+        } else {
+            data.set("editions", editions);
+            sectionPage(data.put("hasEditions", !editions.isEmpty()), "editions");
+        }
+    }
+
+    // Stories.read supplies newest editions first. Group by edition day, independent of source timestamps.
+    static ArrayNode archiveMonths(ArrayNode editions) {
+        var months = Newsroom.JSON.createArrayNode();
+        ObjectNode month = null;
+        ObjectNode day = null;
+        for (var edition : editions) {
+            LocalDate date = LocalDate.parse(edition.get("day").asText());
+            String key = YearMonth.from(date).toString();
+            if (month == null || !key.equals(month.get("id").asText())) {
+                month = months.addObject().put("id", key).put("label", MONTH.format(date));
+            }
+            if (day == null || !date.toString().equals(day.get("id").asText())) {
+                day = month.withArray("days").addObject().put("id", date.toString()).put("label", DAY.format(date));
+            }
+            day.withArray("editions").add(edition);
+            month.put("total", month.path("total").asInt() + 1);
+        }
+        return months;
     }
 
     private static void fullEdition(ObjectNode edition, List<ObjectNode> items) {

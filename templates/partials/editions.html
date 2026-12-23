@@ -1,4 +1,4 @@
-{#let root=site.data.root home=page.data.link.equals('/') archive=page.data.link.equals('archive/')}
+{#let root=site.data.root home=page.data.link.equals('/')}
 <h1 class="{#if home}sr{#else}title{/if}">{=page.title}</h1>
 {#if page.data.topic??}
   <p class="topic-intro">{=page.description}</p>
@@ -53,17 +53,13 @@
   {#else}
     <section class="listing" id="edition-{=edition.id}">
       <h2 class="dateline">{#include partials/dateline edition=edition /}</h2>
-      <ul>
-        {#for item in edition.headlines}
-          <li><a href="{=root}{=item.link}">{=item.title}</a><span>{=item.publisher}</span></li>
-        {/for}
-      </ul>
+      {#include partials/headlines edition=edition /}
     </section>
   {/if}
 {#else}
   <div class="prose empty">
     <h2>{#if home}Java, the JVM and applied AI{#else}No briefs yet{/if}</h2>
-    {#if home || archive}
+    {#if home}
       <p>The first edition is in preparation. Follow the <a href="{=root}rss.xml">RSS feed</a> for new briefs.</p>
     {#else}
       <p>There are no {=page.data.topic} briefs yet. <a href="{=root}">See the latest edition</a>.</p>
@@ -71,7 +67,7 @@
     <p><a href="{=root}sources/">Browse our sources</a></p>
   </div>
 {/for}
-{#if !archive && page.data.hasEditions}
+{#if page.data.hasEditions}
   <a class="end-link" href="{=root}archive/">Browse the archive {#include partials/icon name='arrow' /}</a>
 {/if}
 {/let}

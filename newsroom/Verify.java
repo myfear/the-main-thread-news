@@ -226,10 +226,41 @@ final class Verify {
         require(index == rows.size(), "Stale sources in the directory");
     }
 
+    private static void archiveGroups(Document page, Set<String> editions) {
+        var months = page.select("main details.archive-month");
+        var keys = editions.stream().map(id -> id.substring(0, 7)).distinct().toList();
+        require(months.select("summary h2 time").eachAttr("datetime").equals(keys), "Wrong archive months");
+        var shortcuts = page.select("main .archive-heading a").eachAttr("href");
+        require(shortcuts.equals(keys.size() > 1 ? List.of("#month-" + keys.get(1)) : List.of()),
+                "Wrong shortcut to earlier months");
+        if (editions.isEmpty()) {
+            one(page, "main .empty");
+        }
+        for (int i = 0; i < months.size(); i++) {
+            var month = months.get(i);
+            String key = keys.get(i);
+            var ids = editions.stream().filter(id -> id.startsWith(key)).toList();
+            require(month.id().equals("month-" + key) && month.hasAttr("open") == (i == 0),
+                    "Wrong month anchor or initial state for " + key);
+            require(one(month, "summary h2 span").text().equals(ids.size() == 1 ? "1 edition" : ids.size() + " editions"),
+                    "Wrong edition count for " + key);
+            require(month.select("h3 time").eachAttr("datetime").equals(
+                    ids.stream().map(id -> id.substring(0, 10)).distinct().toList()), "Wrong days for " + key);
+            for (var day : month.select(".archive-day")) {
+                String date = one(day, "h3 time").attr("datetime");
+                require(day.select("section").eachAttr("id").equals(ids.stream().filter(id -> id.startsWith(date))
+                        .map(id -> "edition-" + id).toList()), "Wrong editions for " + date);
+            }
+        }
+    }
+
     private static void listing(Document page, List<ObjectNode> stories, String base, boolean archive, int limit) {
         var groups = new LinkedHashMap<String, List<ObjectNode>>();
         for (var story : stories) {
             groups.computeIfAbsent(story.get("edition").asText(), ignored -> new ArrayList<>()).add(story);
+        }
+        if (archive) {
+            archiveGroups(page, groups.keySet());
         }
         var sections = page.select("main section");
         require(sections.size() == Math.min(limit, groups.size()), "Wrong number of editions on " + page.title());

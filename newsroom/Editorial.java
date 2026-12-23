@@ -8,6 +8,7 @@ import java.nio.file.StandardCopyOption;
 import java.text.Normalizer;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -28,6 +29,9 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
 
 final class Editorial {
     private static final int OUTPUT_LIMIT = 8 * 1024 * 1024;
+    private static final int SLUG_LIMIT = 42;
+    private static final Set<String> SLUG_FILLER = Set.of(
+            "a", "an", "and", "at", "by", "for", "from", "in", "of", "on", "the", "to", "with");
     private static final ObjectReader READER = Newsroom.JSON.readerFor(ObjectNode.class)
             .with(DeserializationFeature.FAIL_ON_TRAILING_TOKENS, DeserializationFeature.FAIL_ON_READING_DUP_TREE_KEY);
     private static final Pattern FENCE = Pattern.compile("(?is)^```(?:json)?\\s*\\n(.*?)\\n```$");
@@ -42,7 +46,7 @@ final class Editorial {
     record Result(ObjectNode json, double cost) {
     }
 
-    private record Brief(ObjectNode item, String title, String body, String slug) {
+    private record Brief(ObjectNode item, String title, String body, String slugBase) {
     }
 
     static String sourceId(String url) {
@@ -293,7 +297,7 @@ final class Editorial {
                 String title = draft.get("title").asText().replace("`", "").replace('\u00a0', ' ');
                 String body = keepPairs(draft.get("body").asText());
                 checkCopy(title, body);
-                var brief = new Brief(item, title, body, slug(title));
+                var brief = new Brief(item, title, body, slugBase(title));
                 verifyEvidence(brief, draft.get("proof").asText());
                 selected.add(brief);
             } catch (RejectedBrief e) {
@@ -323,16 +327,35 @@ final class Editorial {
         return text;
     }
 
-    private static String slug(String title) {
+    private static String slugBase(String title) {
         String words = Normalizer.normalize(title, Normalizer.Form.NFKD).toLowerCase(Locale.ROOT)
-                .replaceAll("[^a-z0-9]+", "-").replaceAll("^-|-$", "");
+                .replaceAll("\\p{M}+", "").replaceAll("[^a-z0-9]+", "-").replaceAll("^-|-$", "");
         if (words.isEmpty()) {
             throw new RejectedBrief("Invalid slug");
         }
-        if (words.length() > 68) {
-            words = words.substring(0, 69).replaceFirst("-[^-]*$", "");
+        return words;
+    }
+
+    // Only new filenames get shortened. Stories.read uses saved filenames verbatim.
+    private static String shortSlug(String words, Set<String> used) {
+        if (words.length() > SLUG_LIMIT) {
+            var keywords = Arrays.stream(words.split("-")).filter(word -> !SLUG_FILLER.contains(word)).toList();
+            if (!keywords.isEmpty()) {
+                words = String.join("-", keywords);
+            }
         }
-        return words.substring(0, Math.min(68, words.length()));
+        for (int n = 1; ; n++) {
+            String suffix = n == 1 ? "" : "-" + n;
+            int limit = SLUG_LIMIT - suffix.length();
+            String stem = words;
+            if (words.length() > limit) {
+                int boundary = words.lastIndexOf('-', limit);
+                stem = words.substring(0, boundary > 0 ? boundary : limit);
+            }
+            if (used.add(stem + suffix)) {
+                return stem + suffix;
+            }
+        }
     }
 
     static List<ObjectNode> save(Path root, String id, ObjectNode json, List<ObjectNode> candidates,
@@ -353,13 +376,14 @@ final class Editorial {
         Files.createDirectories(root);
         Path staging = Files.createTempDirectory(root, ".staging-");
         try {
+            var headlines = new HashSet<String>();
             var slugs = new HashSet<String>();
             for (int i = 0; i < briefs.size(); i++) {
                 var brief = briefs.get(i);
-                String slug = brief.slug();
-                if (!slugs.add(slug)) {
-                    throw new IllegalArgumentException("Duplicate brief permalink");
+                if (!headlines.add(brief.slugBase())) {
+                    throw new IllegalArgumentException("Duplicate brief headline");
                 }
+                String slug = shortSlug(brief.slugBase(), slugs);
                 Files.writeString(staging.resolve((i + 1) + "-" + slug + ".md"), markdown(brief, id, extra));
             }
             Files.move(staging, destination, StandardCopyOption.ATOMIC_MOVE);

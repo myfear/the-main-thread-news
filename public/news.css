@@ -329,6 +329,93 @@ details[open] summary::after { transform: translateY(.1em) rotate(225deg) }
 li + li { border-top: 1px solid var(--rule) }
 li span, .credit { font: 480 .875rem/1.45 var(--sans); letter-spacing: 0; color: var(--muted) }
 .listing li span { flex: 0 0 clamp(8.5rem, 13vw, 11rem); text-align: right }
+
+/* Archive: one date for the two morning editions. */
+.archive-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: .25rem 1rem;
+}
+.archive-heading h1 { font-size: inherit }
+.archive-heading a {
+  display: inline-flex;
+  align-items: center;
+  gap: .5rem;
+  min-height: 2.75rem;
+  color: var(--accent);
+  font: 640 .9rem/1.4 var(--sans);
+}
+.archive-heading a:hover { text-decoration: underline }
+.archive-heading .arrow { transform: rotate(90deg) }
+.archive-month { border-top: 1px solid var(--ink); scroll-margin-top: 1rem }
+.archive-month summary {
+  width: 100%;
+  padding: 1.25rem .5rem 1.25rem 0;
+  gap: 1rem;
+  font-size: 1.25rem;
+}
+.archive-month summary:hover { text-decoration: none }
+.archive-month summary:hover time { color: var(--accent) }
+.archive-month h2 {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: .25rem 1rem;
+  color: var(--ink);
+}
+.archive-month h2 span {
+  color: var(--muted);
+  font: 520 .9rem/1.4 var(--sans);
+  letter-spacing: 0;
+}
+.archive-day {
+  display: grid;
+  grid-template-columns: 12rem repeat(2, minmax(0, 1fr));
+  gap: 1rem var(--gutter);
+  border-top: 1px solid var(--rule);
+  padding-block: 1.5rem;
+}
+.archive-day + .archive-day { border-color: var(--ink) }
+.archive-day h3 { font: 650 1rem/1.6 var(--sans); letter-spacing: 0 }
+.archive-day section { scroll-margin-block-start: 1.5rem }
+.archive-day section:only-of-type { grid-column: 2 / -1 }
+.archive-day h4 {
+  display: flex;
+  align-items: center;
+  gap: .5rem;
+  margin: 0 0 .25rem;
+  color: var(--muted);
+  font: 600 .9rem/1.5 var(--sans);
+}
+.archive-day :target h4 { color: var(--accent) }
+.archive-day li { padding-bottom: .75rem }
+.archive-day li:last-child { padding-bottom: 0 }
+.archive-day li a {
+  display: block;
+  padding-block: .75rem .25rem;
+  min-height: 2.75rem;
+  max-width: 70ch;
+  font: 550 1.3rem/1.2 var(--serif);
+  letter-spacing: -.015em;
+  text-wrap: balance;
+}
+.archive-day li span { display: block }
+@media (max-width: 62rem) {
+  .archive-day { grid-template-columns: repeat(2, minmax(0, 1fr)) }
+  .archive-day h3, .archive-day section:only-of-type { grid-column: 1 / -1 }
+  .archive-day section { scroll-margin-block-start: 4rem }
+}
+@media (max-width: 48rem) {
+  .archive-month h2 { font-size: 1.65rem }
+  .archive-month summary { padding-block: 1rem }
+  .archive-day { grid-template-columns: minmax(0, 1fr); gap: .5rem; padding-block: 1.25rem }
+  .archive-day section + section { margin-top: 1rem }
+}
+
 .prose, .detail, #search-panel { max-width: 46rem; margin: 3.5rem auto }
 .prose h2 { margin: 2rem 0 .6rem }
 .prose p + p { margin-top: 1rem }

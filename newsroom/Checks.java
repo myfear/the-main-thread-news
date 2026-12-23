@@ -91,6 +91,25 @@ public class Checks {
         System.out.println("Created synthetic edition " + id);
     }
 
+    private static void archive() {
+        var editions = Newsroom.JSON.createArrayNode();
+        check(Site.archiveMonths(editions).isEmpty(), "An empty archive has no months");
+        for (String id : List.of("2027-01-02-berlin", "2027-01-01-pacific", "2027-01-01-berlin",
+                "2026-12-31-pacific", "2026-01-01-berlin")) {
+            editions.addObject().put("id", id).put("day", id.substring(0, 10));
+        }
+        var months = Site.archiveMonths(editions);
+        check(months.size() == 3 && months.get(0).get("label").asText().equals("January 2027")
+                && months.get(1).get("label").asText().equals("December 2026")
+                && months.get(2).get("label").asText().equals("January 2026"), "Separate months across years");
+        var days = months.get(0).get("days");
+        var paired = days.get(1).get("editions");
+        check(months.get(0).get("total").asInt() == 3 && days.size() == 2
+                && days.get(0).get("id").asText().equals("2027-01-02")
+                && paired.size() == 2 && paired.get(0).equals(editions.get(1)) && paired.get(1).equals(editions.get(2)),
+                "Keep one or both regional editions together in publication order");
+    }
+
     private static void searchPreview() {
         String lead = "Library 2.4.1 adds a new `configure()` method for Java clients.";
         var brief = Newsroom.JSON.createObjectNode().put("title", "Java clients gain a configuration method")
@@ -107,6 +126,7 @@ public class Checks {
     public static void main(String[] args) throws Exception {
         plan();
         catchUp();
+        archive();
         searchPreview();
         FeedTests.run();
         System.out.println("Source registry, transport, feed parsing, discovery and concurrency passed");
