@@ -1,16 +1,16 @@
 {
-  "until" : "2026-12-22T15:17:00Z",
+  "until" : "2026-12-23T06:13:00Z",
   "feeds" : {
     "https://quarkus.io/feed.xml" : {
       "topics" : {
-        "Quarkus" : 46,
+        "Quarkus" : 45,
         "Java" : 15,
         "MCP" : 4,
         "LangChain4j" : 4,
         "Agents" : 6
       },
-      "entries" : 46,
-      "matched" : 46
+      "entries" : 45,
+      "matched" : 45
     },
     "https://docs.langchain4j.dev/blog/rss.xml" : {
       "topics" : {
@@ -29,13 +29,13 @@
     },
     "https://foojay.io/index.xml" : {
       "topics" : {
-        "Java" : 20,
+        "Java" : 23,
         "Agents" : 2,
         "Skills" : 1,
         "MCP" : 1
       },
-      "entries" : 26,
-      "matched" : 22
+      "entries" : 30,
+      "matched" : 25
     },
     "https://blog.modelcontextprotocol.io/index.xml" : {
       "topics" : {
@@ -64,10 +64,10 @@
     },
     "https://www.morling.dev/index.xml" : {
       "topics" : {
-        "Java" : 2
+        "Java" : 3
       },
-      "entries" : 6,
-      "matched" : 2
+      "entries" : 7,
+      "matched" : 3
     },
     "https://camel.apache.org/blog/index.xml" : {
       "topics" : {
@@ -77,7 +77,7 @@
         "Java" : 2,
         "LangChain4j" : 2
       },
-      "entries" : 33,
+      "entries" : 32,
       "matched" : 12
     },
     "https://github.com/modelcontextprotocol/java-sdk/releases.atom" : {
@@ -152,7 +152,7 @@
         "Java" : 1,
         "Agents" : 5
       },
-      "entries" : 9,
+      "entries" : 8,
       "matched" : 5
     },
     "https://wonderingaboutai.substack.com/feed" : {
