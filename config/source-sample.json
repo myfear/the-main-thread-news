@@ -1,5 +1,5 @@
 {
-  "until" : "2026-12-22T06:13:00Z",
+  "until" : "2026-12-22T15:17:00Z",
   "feeds" : {
     "https://quarkus.io/feed.xml" : {
       "topics" : {
@@ -29,13 +29,13 @@
     },
     "https://foojay.io/index.xml" : {
       "topics" : {
-        "Java" : 24,
+        "Java" : 20,
         "Agents" : 2,
         "Skills" : 1,
         "MCP" : 1
       },
-      "entries" : 30,
-      "matched" : 26
+      "entries" : 26,
+      "matched" : 22
     },
     "https://blog.modelcontextprotocol.io/index.xml" : {
       "topics" : {
@@ -47,11 +47,12 @@
     },
     "https://spring.io/blog.atom" : {
       "topics" : {
-        "Java" : 3,
+        "Java" : 4,
+        "Agents" : 1,
         "MCP" : 1
       },
       "entries" : 4,
-      "matched" : 3
+      "matched" : 4
     },
     "https://blog.jetbrains.com/idea/feed/" : {
       "topics" : {
@@ -143,7 +144,7 @@
         "MCP" : 1,
         "Skills" : 1
       },
-      "entries" : 16,
+      "entries" : 17,
       "matched" : 10
     },
     "https://adamtornhill.substack.com/feed" : {
