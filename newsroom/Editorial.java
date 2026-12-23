@@ -42,7 +42,7 @@ final class Editorial {
     record Result(ObjectNode json, double cost) {
     }
 
-    private record Brief(ObjectNode item, String title, String body) {
+    private record Brief(ObjectNode item, String title, String body, String slug) {
     }
 
     static String sourceId(String url) {
@@ -176,10 +176,17 @@ final class Editorial {
         }
     }
 
+    // Only controlled messages from these checks are safe for public workflow logs.
+    private static final class RejectedBrief extends IllegalArgumentException {
+        RejectedBrief(String reason) {
+            super(reason);
+        }
+    }
+
     static void plain(String text, int min, int max) {
         if (text == null || text.length() < min || text.length() > max
                 || UNSAFE.matcher(text).find() || text.matches("(?Us)^[\\s\ufeff].*|.*[\\s\ufeff]$")) {
-            throw new IllegalArgumentException("Invalid plain text field");
+            throw new RejectedBrief("Invalid plain text field");
         }
     }
 
@@ -189,12 +196,12 @@ final class Editorial {
         body = body.replace('\u00a0', ' ');
         int count = body.split("(?U)\\s+").length;
         if (count < 45 || count > 80) {
-            throw new IllegalArgumentException("Expected 45–80 words, got " + count);
+            throw new RejectedBrief("Expected 45–80 words, got " + count);
         }
         if (LINK_OR_DIRECTIVE.matcher(title + " " + body).find() || title.contains("`")
                 || body.replaceAll("`[^`]{1,90}`", "").contains("`")
                 || body.matches("(?Us)^(?:[-+*>#]|\\d+\\.)\\s.*")) {
-            throw new IllegalArgumentException("Unsafe or unsupported Markdown");
+            throw new RejectedBrief("Unsafe or unsupported Markdown");
         }
     }
 
@@ -209,18 +216,18 @@ final class Editorial {
     private static void verifyEvidence(Brief brief, String proof) {
         String source = normalize(evidence(brief.item()));
         if (proof.length() > 220 || tokens(proof).size() < 5 || !source.contains(normalize(proof))) {
-            throw new IllegalArgumentException("Missing matching evidence");
+            throw new RejectedBrief("Missing matching evidence");
         }
         var vocabulary = new HashSet<>(tokens(brief.item().path("title").asText() + source));
         long shared = tokens(brief.title() + " " + brief.body()).stream()
                 .filter(word -> word.length() >= 5 && vocabulary.contains(word)).distinct().count();
         if (shared < 4) {
-            throw new IllegalArgumentException("Brief does not match article");
+            throw new RejectedBrief("Brief does not match article");
         }
         var words = tokens(brief.body());
         for (int i = 0; i + 14 <= words.size(); i++) {
             if (source.contains(" " + String.join(" ", words.subList(i, i + 14)) + " ")) {
-                throw new IllegalArgumentException("Verbatim source passage");
+                throw new RejectedBrief("Verbatim source passage");
             }
         }
     }
@@ -249,7 +256,7 @@ final class Editorial {
         return parts.appendTail(result).toString();
     }
 
-    static List<Brief> select(ObjectNode json, List<ObjectNode> candidates) {
+    static List<Brief> select(ObjectNode json, List<ObjectNode> candidates, List<String> rejected) {
         var drafts = json.path("briefs");
         if (json.size() != 1 || !drafts.isArray() || drafts.size() > 5) {
             throw new IllegalArgumentException("Bad edition schema");
@@ -260,24 +267,42 @@ final class Editorial {
                 throw new IllegalArgumentException("Duplicate candidate");
             }
         }
+        var seen = new HashSet<String>();
         int hn = 0;
         var selected = new ArrayList<Brief>();
         for (var draft : drafts) {
-            if (draft.size() != FIELDS.size() || !FIELDS.stream().allMatch(name -> draft.path(name).isTextual())) {
-                throw new IllegalArgumentException("Bad brief schema");
+            String id = draft.path("id").textValue();
+            var item = lookup.get(id);
+            if (item == null) {
+                rejected.add("Unknown source ID");
+                continue;
             }
-            var item = lookup.remove(draft.get("id").asText());
-            if (item == null || item.path("partial").asBoolean() || item.path("paywall").asBoolean()) {
-                throw new IllegalArgumentException("Invalid selection");
+            if (!seen.add(id)) {
+                throw new IllegalArgumentException("Duplicate source ID");
             }
             if ("hn".equals(item.path("kind").asText()) && ++hn > 2) {
                 throw new IllegalArgumentException("Too many HN stories");
             }
-            var brief = new Brief(item, draft.get("title").asText().replace("`", "").replace('\u00a0', ' '),
-                    keepPairs(draft.get("body").asText()));
-            checkCopy(brief.title(), brief.body());
-            verifyEvidence(brief, draft.get("proof").asText());
-            selected.add(brief);
+            try {
+                if (draft.size() != FIELDS.size() || !FIELDS.stream().allMatch(name -> draft.path(name).isTextual())) {
+                    throw new RejectedBrief("Bad brief schema");
+                }
+                if (item.path("partial").asBoolean() || item.path("paywall").asBoolean()) {
+                    throw new RejectedBrief("Incomplete or paywalled source");
+                }
+                String title = draft.get("title").asText().replace("`", "").replace('\u00a0', ' ');
+                String body = keepPairs(draft.get("body").asText());
+                checkCopy(title, body);
+                var brief = new Brief(item, title, body, slug(title));
+                verifyEvidence(brief, draft.get("proof").asText());
+                selected.add(brief);
+            } catch (RejectedBrief e) {
+                // The lookup above guarantees this ID was generated locally.
+                rejected.add(id + " · " + e.getMessage());
+            }
+        }
+        if (!drafts.isEmpty() && selected.isEmpty()) {
+            throw new IllegalArgumentException("All proposed briefs failed validation");
         }
         return selected;
     }
@@ -302,7 +327,7 @@ final class Editorial {
         String words = Normalizer.normalize(title, Normalizer.Form.NFKD).toLowerCase(Locale.ROOT)
                 .replaceAll("[^a-z0-9]+", "-").replaceAll("^-|-$", "");
         if (words.isEmpty()) {
-            throw new IllegalArgumentException("Invalid slug");
+            throw new RejectedBrief("Invalid slug");
         }
         if (words.length() > 68) {
             words = words.substring(0, 69).replaceFirst("-[^-]*$", "");
@@ -311,11 +336,11 @@ final class Editorial {
     }
 
     static List<ObjectNode> save(Path root, String id, ObjectNode json, List<ObjectNode> candidates,
-            List<ObjectNode> related, Instant until) throws Exception {
+            List<ObjectNode> related, Instant until, List<String> rejected) throws Exception {
         if (!Newsroom.slot(id).equals(until)) {
             throw new IllegalArgumentException("Edition cutoff mismatch");
         }
-        var briefs = select(json, candidates);
+        var briefs = select(json, candidates, rejected);
         if (briefs.isEmpty()) {
             return List.of();
         }
@@ -331,7 +356,7 @@ final class Editorial {
             var slugs = new HashSet<String>();
             for (int i = 0; i < briefs.size(); i++) {
                 var brief = briefs.get(i);
-                String slug = slug(brief.title());
+                String slug = brief.slug();
                 if (!slugs.add(slug)) {
                     throw new IllegalArgumentException("Duplicate brief permalink");
                 }

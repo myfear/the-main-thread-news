@@ -125,7 +125,7 @@ The [editorial prompt](prompts/bob-news-editor.md) adapts one [Good Rag](https:/
 2. [Collect](newsroom/Feeds.java) reads RSS, Atom and [HN Algolia](https://hn.algolia.com/api) with four concurrent workers. HN dates are submission dates. The [HTTP client](newsroom/Fetch.java) checks public HTTPS addresses at connection time and after redirects. It limits response sizes and download time. The parser rejects DTDs and entity declarations. If every primary source fails, the run stops.
 3. [Rank](newsroom/Ranking.java) combines topic weights, freshness and HN points. Fingerprints in each brief identify repeated links, releases and translated issues. The first pass selects up to 15 articles for enrichment. The second drops incomplete and paid previews. Only the runner's private temporary file holds the shortlist between steps.
 4. [Edit](newsroom/Editorial.java) gives Bob the [prompt](prompts/bob-news-editor.md), opaque IDs and plain text in a temporary workspace. Java checks the proof passage, vocabulary overlap, copied text, safe Markdown, source IDs, 45–80 words, a maximum of five briefs and at most two HN links. Java supplies URLs and dates. These checks cannot guarantee factual accuracy.
-5. [Save](newsroom/Editorial.java) writes the complete edition into a temporary directory, then renames it. One matching story can include a related newsletter article. An empty selection leaves the previous edition online.
+5. [Save](newsroom/Editorial.java) keeps the briefs that pass validation in their original order. For example, if one body repeats 14 consecutive words from its source, Java drops that brief and keeps checking the others. Java writes the accepted briefs into a temporary directory, then renames it. One matching story can include a related newsletter article.
 6. [Prepare](newsroom/Site.java) supplies Qute with edition groups, topic counts, labels and article data. The front page shows six editions. Each story has a permanent URL under `/briefs/`. Older stories appear in `/archive/` and on topic pages. Browser search loads `/search-index.json` and `/search-meta.json` on demand.
 
 ## Operate on GitHub
@@ -140,6 +140,10 @@ Project-owned workflow code uses Java and Bash. Two exceptions allow vendor Java
 - To pause, set `NEWS_ENABLED` to `false`. This stops new runs from editing or deploying. The last successful site stays online.
 
 ### Recover a missed edition
+
+Check **Draft and validate briefs** and the job summary. When Bob returns a draft, the workflow reports the cost in Bobcoins even if validation fails. Each rejected brief gets a warning with the reason and the opaque source ID when Java recognizes it. Draft text and proof passages stay out of the logs.
+
+If every proposed brief fails validation, the workflow leaves the edition open for retry. An invalid response structure, duplicate source IDs or an edition that exceeds the story limits also stops publication. If some briefs pass and the edition passes its checks, the saved edition is complete. A retry won't fill in the dropped stories.
 
 Each scheduled run checks the two most recent cutoffs, oldest first. For example, if the Berlin run starts after the Pacific cutoff, it prepares any missing Berlin briefs before collecting Pacific stories. Pacific can then exclude links already used in Berlin. The workflow builds the site once. If one edition fails, the other can still publish and the run reports the failure.
 

@@ -4,6 +4,7 @@
 import java.nio.file.Files;
 import java.time.DateTimeException;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.List;
 
 /** Fast offline checks. The extra fixture is permitted only in the isolated validation checkout. */
@@ -86,7 +87,7 @@ public class Checks {
         var response = Newsroom.JSON.createObjectNode();
         response.putArray("briefs").addObject().put("id", Editorial.sourceId(item.get("url").asText()))
                 .put("body", body).put("title", title).put("proof", proof);
-        Editorial.save(Newsroom.PUBLIC, id, response, List.of(item), List.of(), Newsroom.slot(id));
+        Editorial.save(Newsroom.PUBLIC, id, response, List.of(item), List.of(), Newsroom.slot(id), new ArrayList<>());
         System.out.println("Created synthetic edition " + id);
     }
 

@@ -175,14 +175,37 @@ public class Newsroom {
             draft = Editorial.edit(batch.candidates(), key);
             System.out.println("Editor completed in " + (System.nanoTime() - start) / 1_000_000 + " ms");
         }
-        var selected = Editorial.save(root, id, draft.json(), batch.candidates(), batch.related(), slot(id));
-        String status = "%s · %d candidates · %d briefs · %s Bobcoins · %d failed sources"
-                .formatted(id, batch.candidates().size(), selected.size(), draft.cost(), batch.failures());
+        var rejected = new ArrayList<String>();
+        List<ObjectNode> selected;
+        try {
+            selected = Editorial.save(root, id, draft.json(), batch.candidates(), batch.related(), slot(id), rejected);
+        } catch (Exception failure) {
+            String cost = id + " · validation or save failed · " + draft.cost() + " Bobcoins";
+            System.err.println(cost);
+            Plan.report("GITHUB_STEP_SUMMARY", cost);
+            throw failure;
+        } finally {
+            for (String reason : rejected) {
+                String warning = id + " · rejected brief · " + reason;
+                System.err.println(("true".equals(System.getenv("GITHUB_ACTIONS")) ? "::warning::" : "") + warning);
+                Plan.report("GITHUB_STEP_SUMMARY", "- " + warning);
+            }
+        }
+        String status = "%s · %d candidates · %d briefs · %d rejected · %s Bobcoins · %d failed sources"
+                .formatted(id, batch.candidates().size(), selected.size(), rejected.size(), draft.cost(), batch.failures());
         System.out.println(status);
         if (pilot) {
             Path review = Path.of(".pilot", "review");
-            ObjectNode cleaned = draft.json().deepCopy();
-            cleaned.path("briefs").forEach(brief -> ((ObjectNode) brief).remove("proof"));
+            var cleaned = JSON.createObjectNode();
+            var accepted = cleaned.putArray("briefs");
+            var ids = selected.stream().map(item -> Editorial.sourceId(item.get("url").asText())).toList();
+            for (var brief : draft.json().path("briefs")) {
+                if (ids.contains(brief.path("id").asText())) {
+                    var copy = ((ObjectNode) brief).deepCopy();
+                    copy.remove("proof");
+                    accepted.add(copy);
+                }
+            }
             ObjectNode report = JSON.createObjectNode().put("status", status).put("since", batch.since().toString())
                     .put("until", slot(id).toString());
             report.set("sources", JSON.valueToTree(batch.reports()));
