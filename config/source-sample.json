@@ -1,5 +1,5 @@
 {
-  "until" : "2026-12-23T06:13:00Z",
+  "until" : "2026-12-23T15:17:00Z",
   "feeds" : {
     "https://quarkus.io/feed.xml" : {
       "topics" : {
@@ -99,11 +99,11 @@
     },
     "https://www.jvm-weekly.com/feed" : {
       "topics" : {
-        "Java" : 15,
+        "Java" : 14,
         "Agents" : 4
       },
-      "entries" : 16,
-      "matched" : 15
+      "entries" : 15,
+      "matched" : 14
     },
     "https://javabulletin.substack.com/feed" : {
       "topics" : {
