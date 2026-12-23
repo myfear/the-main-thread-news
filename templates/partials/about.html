@@ -1,4 +1,4 @@
-{#let repo='https://github.com/myfear/the-main-thread-news/' source='https://github.com/myfear/the-main-thread-news/blob/e53ecda403e622cbd3cf04ff3a2c71532b48ea63/'}
+{#let repo='https://github.com/myfear/the-main-thread-news/' source='https://github.com/myfear/the-main-thread-news/blob/738c41d49e23cd2e7058a425b2d65b80a0ee756d/'}
 <article class="prose">
     <h1 class="title">How a story makes the morning edition</h1>
     <p>I write my longer articles and tutorials over at <a href="https://www.the-main-thread.com/">The Main Thread{#include partials/icon name='external' /}</a>. And I have a hard time keeping up with all the news around Java, the JVM, Quarkus, LangChain4j and the coding agents I write about.</p>
@@ -21,19 +21,19 @@
     <p>For up to 15 stories, the program tries to fetch any missing text. It drops incomplete previews, detected paywalls and articles shorter than 650 characters, then ranks the stories again.</p>
 
     <h2 id="drafting">What I ask Bob to write</h2>
-    <p>I send the shortlist to <a href="https://www.npmjs.com/package/@ibm/bob/v/2.2.0">IBM Bob Shell 2.2.0{#include partials/icon name='external' /}</a> in <a href="{=source}newsroom/Editorial.java#L45-L65">one call{#include partials/icon name='external' /}</a>, with up to 5,500 characters of plain text per story. Bob can’t open the link. If a configuration property appears only in a code block that the program removed, Bob won’t see it.</p>
+    <p>I send the shortlist to <a href="https://www.npmjs.com/package/@ibm/bob/v/2.2.0">IBM Bob Shell 2.2.0{#include partials/icon name='external' /}</a> in <a href="{=source}newsroom/Editorial.java#L48-L67">one call{#include partials/icon name='external' /}</a>, with up to 5,500 characters of plain text per story. Bob can’t open the link. If a configuration property appears only in a code block that the program removed, Bob won’t see it.</p>
     <p>My <a href="{=repo}blob/main/prompts/bob-news-editor.md">prompt{#include partials/icon name='external' /}</a> gives Bob 45 to 80 words to explain what changed and where it affects your code. If an API is in preview, say so. If somebody measured a speedup, tell me who ran the benchmark.</p>
     <p>At most two of the five stories can come from Hacker News. My own articles can appear as related reading, so they never take one of the five places.</p>
     <p id="good-rag">I borrowed one detail from <a href="https://goodrag.design/">Good Rag{#include partials/icon name='external' /}</a>. Bob can use a nonbreaking space to keep 128&nbsp;MB together so you don’t have to look on the next line to see whether it’s MB or GB.</p>
 
     <h2 id="evidence">What I can check with Java</h2>
-    <p>Bob returns a story ID with each draft. Java uses it to look up the link, publisher, date and tags. I also ask Bob for a short passage that supports the main claim. Java <a href="{=source}newsroom/Editorial.java#L208-L224">checks that passage{#include partials/icon name='external' /}</a> against the article and counts the words the draft and the source have in common.</p>
+    <p>Bob returns a story ID with each draft. Java uses it to look up the link, publisher, date and tags. I also ask Bob for a short passage that supports the main claim. Java <a href="{=source}newsroom/Editorial.java#L216-L233">checks that passage{#include partials/icon name='external' /}</a> against the article and counts the words the draft and the source have in common.</p>
     <p>Take the fictitious headline “Quarkus adds a new test mode” from the <a href="{=source}newsroom/EditorialTests.java#L159-L170">tests{#include partials/icon name='external' /}</a>. I can change it to “Quarkus removes a test mode” and the checks pass either way. The same words match, but the headline now says the opposite.</p>
     <p>Java can check that the passage exists. It can’t tell me whether the passage supports the claim. Before you change your <code>pom.xml</code>, click the publisher’s name under the headline and read the release notes.</p>
 
     <h2 id="current-build">How the edition gets online</h2>
-    <p>A single failed check stops the edition. If Bob selects nothing, the previous edition stays online.</p>
-    <p>Once all the briefs pass, Java <a href="{=source}newsroom/Editorial.java#L312-L343">saves the edition{#include partials/icon name='external' /}</a> under <code>editions/</code>, one Markdown file per brief. You can see all five from the <a href="{=repo}tree/72f789fcdff68e774551977b7e4d29477ea41bd0/editions/2026-12-16-berlin">first Berlin edition{#include partials/icon name='external' /}</a>.</p>
+    <p>If a paragraph repeats 14 words in a row from the article, Java drops that brief and checks the next one. If every draft fails, I can run the edition again. If Bob picks no stories, the previous edition stays online.</p>
+    <p>Java <a href="{=source}newsroom/Editorial.java#L338-L370">saves the edition{#include partials/icon name='external' /}</a> under <code>editions/</code>, one Markdown file for each brief that passed. You can see all five from the <a href="{=repo}tree/72f789fcdff68e774551977b7e4d29477ea41bd0/editions/2026-12-16-berlin">first Berlin edition{#include partials/icon name='external' /}</a>.</p>
     <p>Quarkus Roq turns the Markdown and <a href="{=source}templates/layouts/brief.html">Qute templates{#include partials/icon name='external' /}</a> into static HTML. GitHub Actions checks the pages against the saved briefs and publishes the site on GitHub Pages.</p>
     <p>To correct a headline, I edit the Markdown and rebuild the site without calling Bob. I leave the filename alone because it’s <a href="{=source}newsroom/Stories.java#L88">part of the URL{#include partials/icon name='external' /}</a>. The link you bookmarked takes you to the correction.</p>
 
