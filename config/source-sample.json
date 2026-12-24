@@ -1,16 +1,16 @@
 {
-  "until" : "2026-12-23T15:17:00Z",
+  "until" : "2026-12-24T06:13:00Z",
   "feeds" : {
     "https://quarkus.io/feed.xml" : {
       "topics" : {
-        "Quarkus" : 45,
+        "Quarkus" : 46,
         "Java" : 15,
         "MCP" : 4,
         "LangChain4j" : 4,
         "Agents" : 6
       },
-      "entries" : 45,
-      "matched" : 45
+      "entries" : 46,
+      "matched" : 46
     },
     "https://docs.langchain4j.dev/blog/rss.xml" : {
       "topics" : {
@@ -152,7 +152,7 @@
         "Java" : 1,
         "Agents" : 5
       },
-      "entries" : 8,
+      "entries" : 9,
       "matched" : 5
     },
     "https://wonderingaboutai.substack.com/feed" : {
