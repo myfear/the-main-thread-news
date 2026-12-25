@@ -1,5 +1,5 @@
 {
-  "until" : "2026-12-25T06:13:00Z",
+  "until" : "2026-12-25T15:17:00Z",
   "feeds" : {
     "https://quarkus.io/feed.xml" : {
       "topics" : {
@@ -47,12 +47,12 @@
     },
     "https://spring.io/blog.atom" : {
       "topics" : {
-        "Java" : 3,
+        "Java" : 2,
         "Agents" : 1,
         "MCP" : 1
       },
       "entries" : 4,
-      "matched" : 3
+      "matched" : 2
     },
     "https://blog.jetbrains.com/idea/feed/" : {
       "topics" : {
@@ -131,12 +131,11 @@
     },
     "https://generativeprogrammer.com/feed" : {
       "topics" : {
-        "Agents" : 8,
-        "Skills" : 2,
-        "MCP" : 1
+        "Agents" : 7,
+        "Skills" : 1
       },
-      "entries" : 10,
-      "matched" : 8
+      "entries" : 9,
+      "matched" : 7
     },
     "https://www.decodingai.com/feed" : {
       "topics" : {
