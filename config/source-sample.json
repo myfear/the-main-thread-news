@@ -1,5 +1,5 @@
 {
-  "until" : "2026-12-25T15:17:00Z",
+  "until" : "2026-12-26T06:13:00Z",
   "feeds" : {
     "https://quarkus.io/feed.xml" : {
       "topics" : {
@@ -48,8 +48,7 @@
     "https://spring.io/blog.atom" : {
       "topics" : {
         "Java" : 2,
-        "Agents" : 1,
-        "MCP" : 1
+        "Agents" : 1
       },
       "entries" : 4,
       "matched" : 2
