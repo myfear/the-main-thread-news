@@ -83,7 +83,9 @@ Each topic has a heading and description in [topics.yml](config/topics.yml). Emp
 
 The [tab icon](public/favicon.svg) uses the four threads from the masthead. The ICO fallback contains 16, 32 and 48 pixel versions. The Apple touch icon (180 pixels) and [manifest icons](public/site.webmanifest) (192 and 512 pixels) use square corners so the device can apply its own mask. All icons ship with the static site.
 
-Briefs can set `searchTitle` (12–75 characters) and `description` (40–180 characters) in Markdown front matter. Otherwise the generator uses the headline for the page title and a complete opening sentence for the description, falling back to the headline when the sentence is outside that range. Search indexes the full text. The visible headline, RSS entry and social title retain the original headline.
+Bob proposes a search title and description in the same call that drafts each new brief. Java keeps the full headline when it fits 30–60 characters. Otherwise it can save a shorter or more specific `searchTitle` in that range. A proposed `description` must be 70–160 characters and add detail beyond the headline. Java checks each field separately, including numbers, shared vocabulary and copied passages. A rejected suggestion leaves the brief eligible for publication.
+
+Rebuilds read the saved Markdown. Existing overrides still accept `searchTitle` (12–75 characters) and `description` (40–180 characters). Without an override, the page title uses the headline and the description uses the complete opening sentence if it fits, then the headline. The Java topic picks can use the search title. Article headings, URLs, social titles and RSS titles use the original headline.
 
 New briefs use `/briefs/YYYY-MM-DD-region-slug/`. The newsroom limits the headline slug to 42 characters, including any numeric suffix needed to distinguish briefs in the same edition. Rebuilds use the saved Markdown filename, so editing a headline leaves its URL unchanged. Keep published filenames intact.
 

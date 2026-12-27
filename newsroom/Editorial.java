@@ -41,12 +41,16 @@ final class Editorial {
     private static final Pattern TOKEN = Pattern.compile("[\\p{L}\\p{N}]+");
     // Keep an inline code span together while scanning ordinary space-delimited prose.
     private static final Pattern CODE_OR_WORD = Pattern.compile("`[^`]*`|[^`\\s]+");
-    private static final Set<String> FIELDS = Set.of("id", "title", "body", "proof");
+    private static final Set<String> REQUIRED = Set.of("id", "title", "body", "proof");
+    private static final List<String> PREVIEW = List.of("searchTitle", "description");
+    private static final Pattern NUMBER = Pattern.compile("\\d+(?:[.,]\\d+)*");
+    private static final Pattern QUALIFIER = Pattern.compile(
+            "\\b(?:early access|preview|experimental|alpha|beta|release candidate|rc\\d*|cr\\d*)\\b");
 
     record Result(ObjectNode json, double cost) {
     }
 
-    private record Brief(ObjectNode item, String title, String body, String slugBase) {
+    private record Brief(ObjectNode item, String title, String body, String slugBase, ObjectNode preview) {
     }
 
     static String sourceId(String url) {
@@ -217,23 +221,66 @@ final class Editorial {
         return " " + String.join(" ", tokens(text)) + " ";
     }
 
-    private static void verifyEvidence(Brief brief, String proof) {
-        String source = normalize(evidence(brief.item()));
+    private static void verifyEvidence(ObjectNode item, String title, String body, String proof, String source) {
         if (proof.length() > 220 || tokens(proof).size() < 5 || !source.contains(normalize(proof))) {
             throw new RejectedBrief("Missing matching evidence");
         }
-        var vocabulary = new HashSet<>(tokens(brief.item().path("title").asText() + source));
-        long shared = tokens(brief.title() + " " + brief.body()).stream()
+        var vocabulary = new HashSet<>(tokens(item.path("title").asText() + source));
+        long shared = tokens(title + " " + body).stream()
                 .filter(word -> word.length() >= 5 && vocabulary.contains(word)).distinct().count();
         if (shared < 4) {
             throw new RejectedBrief("Brief does not match article");
         }
-        var words = tokens(brief.body());
+        checkOriginal(body, source);
+    }
+
+    private static void checkOriginal(String text, String source) {
+        var words = tokens(text);
         for (int i = 0; i + 14 <= words.size(); i++) {
             if (source.contains(" " + String.join(" ", words.subList(i, i + 14)) + " ")) {
                 throw new RejectedBrief("Verbatim source passage");
             }
         }
+    }
+
+    // A bad preview must never cost us an otherwise publishable story.
+    private static ObjectNode preview(JsonNode draft, String title, String body, String source) {
+        var result = Newsroom.JSON.createObjectNode();
+        String copy = title + " " + body;
+        var vocabulary = new HashSet<>(tokens(copy));
+        var numbers = NUMBER.matcher(copy).results().map(MatchResult::group).toList();
+        String proof = normalize(draft.get("proof").asText());
+        String headlineText = normalize(title);
+        for (String field : PREVIEW) {
+            boolean headline = field.equals("searchTitle");
+            if (headline && title.length() >= 30 && title.length() <= 60) continue;
+            String value = draft.path(field).textValue();
+            if (value == null) continue;
+            try {
+                value = value.replace('\u00a0', ' ');
+                plain(value, headline ? 30 : 70, headline ? 60 : 160);
+                String normalized = normalize(value);
+                if (value.contains("`") || LINK_OR_DIRECTIVE.matcher(value).find() || normalized.contains(proof)
+                        || NUMBER.matcher(value).results().anyMatch(n -> !numbers.contains(n.group()))
+                        || tokens(value).stream().filter(w -> w.length() >= 3 && vocabulary.contains(w))
+                                .distinct().count() < 2) {
+                    continue;
+                }
+                if (headline && QUALIFIER.matcher(headlineText).results()
+                        .anyMatch(q -> !normalized.contains(" " + q.group() + " "))) {
+                    continue;
+                }
+                if (!headline && (!value.matches(".*[.!?]$") || normalized.equals(headlineText)
+                        || normalized.equals(normalize(result.path("searchTitle").asText())))) {
+                    continue;
+                }
+                checkOriginal(value, source);
+                result.put(field, value);
+            } catch (RejectedBrief ignored) {
+                // Leave this field absent so Site uses its existing fallback.
+            }
+        }
+        return result;
     }
 
     // Bob can suggest short pairs. Ignore excessive hints without dropping a story.
@@ -288,7 +335,8 @@ final class Editorial {
                 throw new IllegalArgumentException("Too many HN stories");
             }
             try {
-                if (draft.size() != FIELDS.size() || !FIELDS.stream().allMatch(name -> draft.path(name).isTextual())) {
+                if (!REQUIRED.stream().allMatch(name -> draft.path(name).isTextual())
+                        || draft.properties().stream().anyMatch(e -> !REQUIRED.contains(e.getKey()) && !PREVIEW.contains(e.getKey()))) {
                     throw new RejectedBrief("Bad brief schema");
                 }
                 if (item.path("partial").asBoolean() || item.path("paywall").asBoolean()) {
@@ -297,9 +345,9 @@ final class Editorial {
                 String title = draft.get("title").asText().replace("`", "").replace('\u00a0', ' ');
                 String body = keepPairs(draft.get("body").asText());
                 checkCopy(title, body);
-                var brief = new Brief(item, title, body, slugBase(title));
-                verifyEvidence(brief, draft.get("proof").asText());
-                selected.add(brief);
+                String source = normalize(evidence(item));
+                verifyEvidence(item, title, body, draft.get("proof").asText(), source);
+                selected.add(new Brief(item, title, body, slugBase(title), preview(draft, title, body, source)));
             } catch (RejectedBrief e) {
                 // The lookup above guarantees this ID was generated locally.
                 rejected.add(id + " · " + e.getMessage());
@@ -314,6 +362,7 @@ final class Editorial {
     private static String markdown(Brief brief, String edition, ObjectNode related) throws Exception {
         var item = brief.item();
         var meta = Newsroom.JSON.createObjectNode().put("title", brief.title()).put("edition", edition);
+        meta.setAll(brief.preview());
         for (String field : List.of("publisher", "published", "url", "kind", "tags")) {
             meta.set(field, item.get(field));
         }

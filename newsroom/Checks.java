@@ -86,6 +86,8 @@ public class Checks {
         item.putArray("tags").add("Java");
         var response = Newsroom.JSON.createObjectNode();
         response.putArray("briefs").addObject().put("id", Editorial.sourceId(item.get("url").asText()))
+                .put("searchTitle", "Java search and Markdown rendering checks")
+                .put("description", "This sample checks the Java topic index, inline code, RSS entry and sitemap for one morning edition.")
                 .put("body", body).put("title", title).put("proof", proof);
         Editorial.save(Newsroom.PUBLIC, id, response, List.of(item), List.of(), Newsroom.slot(id), new ArrayList<>());
         System.out.println("Created synthetic edition " + id);

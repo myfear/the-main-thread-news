@@ -321,6 +321,51 @@ final class EditorialTests {
         }
     }
 
+    private static void searchPreviews() throws Exception {
+        var root = Files.createTempDirectory("editorial-previews-");
+        try {
+            var item = candidate();
+            String title = "Quarkus test runner compares configuration";
+            String summary = "Quarkus developers can inspect differences in the test report before running the full suite.";
+            var draft = brief(item).put("searchTitle", title).put("description", summary);
+            var rejected = new ArrayList<String>();
+            record PreviewCase(ObjectNode input, boolean keepTitle, boolean keepDescription) {}
+            for (var test : List.of(new PreviewCase(draft, true, true),
+                    new PreviewCase(draft.deepCopy().put("description", "Too short"), true, false),
+                    new PreviewCase(draft.deepCopy().put("searchTitle", title + " with an excessively long suffix"), false, true),
+                    new PreviewCase(draft.deepCopy().put("searchTitle", "Quarkus 48 changes the test runner")
+                            .put("description", summary + " <script>."), false, false),
+                    new PreviewCase(draft.deepCopy().put("searchTitle", "Quarkus test runner https://example.org")
+                            .put("description", 123), false, false),
+                    new PreviewCase(draft.deepCopy().put("searchTitle", "The Quarkus test runner for `java`")
+                            .put("description", PROOF + " in this Quarkus test report."), false, false))) {
+                var dir = Files.createTempDirectory(root, "preview-");
+                Editorial.save(dir, EDITION, edition(test.input()), List.of(item), List.of(), Newsroom.slot(EDITION), rejected);
+                var saved = Stories.read(dir).getFirst();
+                check(saved.has("searchTitle") == test.keepTitle(), "Independent search title fallback");
+                check(saved.has("description") == test.keepDescription(), "Independent description fallback");
+                if (saved.has("searchTitle")) check(saved.get("searchTitle").asText().equals(title), "Keep search title");
+                if (saved.has("description")) check(Site.description(saved).equals(summary), "Use saved description");
+                check(saved.get("title").equals(draft.get("title")) && saved.get("body").equals(draft.get("body"))
+                        && saved.get("path").asText().equals("/briefs/" + EDITION + "-quarkus-adds-a-new-test-mode/"),
+                        "Preview fields must not change the headline, copy or permalink");
+            }
+            check(rejected.isEmpty(), "Discard invalid previews without rejecting the brief");
+            for (String headline : List.of("Quarkus previews a new test runner",
+                    "Quarkus early-access builds add a new test runner for Java services",
+                    "Quarkus introduces an experimental test runner for Java applications")) {
+                var dir = Files.createTempDirectory(root, "qualifier-");
+                Editorial.save(dir, EDITION, edition(draft.deepCopy().put("title", headline)), List.of(item),
+                        List.of(), Newsroom.slot(EDITION), rejected);
+                var saved = Stories.read(dir).getFirst();
+                check(!saved.has("searchTitle") && saved.get("description").asText().equals(summary),
+                        "Keep fitting headlines and never drop a release qualifier to hit a length target");
+            }
+        } finally {
+            Editorial.deleteTree(root);
+        }
+    }
+
     private static void saving() throws Exception {
         var root = Files.createTempDirectory("editorial-test-");
         try {
@@ -355,6 +400,7 @@ final class EditorialTests {
         wrapping();
         partialEdition();
         permalinks();
+        searchPreviews();
         saving();
     }
 }
