@@ -1,5 +1,5 @@
 {
-  "until" : "2026-12-27T06:13:00Z",
+  "until" : "2026-12-27T15:17:00Z",
   "feeds" : {
     "https://quarkus.io/feed.xml" : {
       "topics" : {
@@ -131,11 +131,12 @@
     },
     "https://generativeprogrammer.com/feed" : {
       "topics" : {
-        "Agents" : 7,
+        "Agents" : 8,
+        "MCP" : 1,
         "Skills" : 1
       },
-      "entries" : 9,
-      "matched" : 7
+      "entries" : 10,
+      "matched" : 8
     },
     "https://www.decodingai.com/feed" : {
       "topics" : {
@@ -158,7 +159,7 @@
       "topics" : {
         "Agents" : 2
       },
-      "entries" : 5,
+      "entries" : 4,
       "matched" : 2
     }
   }
