@@ -1,16 +1,16 @@
 {
-  "until" : "2026-12-26T15:17:00Z",
+  "until" : "2026-12-27T06:13:00Z",
   "feeds" : {
     "https://quarkus.io/feed.xml" : {
       "topics" : {
-        "Quarkus" : 46,
+        "Quarkus" : 45,
         "Java" : 15,
-        "MCP" : 4,
+        "MCP" : 3,
         "LangChain4j" : 4,
         "Agents" : 6
       },
-      "entries" : 46,
-      "matched" : 46
+      "entries" : 45,
+      "matched" : 45
     },
     "https://docs.langchain4j.dev/blog/rss.xml" : {
       "topics" : {
@@ -48,7 +48,8 @@
     "https://spring.io/blog.atom" : {
       "topics" : {
         "Java" : 2,
-        "Agents" : 1
+        "Agents" : 1,
+        "MCP" : 1
       },
       "entries" : 4,
       "matched" : 2
@@ -116,7 +117,7 @@
       "topics" : {
         "Agents" : 3
       },
-      "entries" : 11,
+      "entries" : 10,
       "matched" : 3
     },
     "https://www.gorkem-ercan.com/feed" : {
