@@ -1,5 +1,5 @@
 {
-  "until" : "2026-12-29T06:13:00Z",
+  "until" : "2026-12-29T15:17:00Z",
   "feeds" : {
     "https://quarkus.io/feed.xml" : {
       "topics" : {
@@ -22,10 +22,10 @@
     },
     "https://inside.java/feed.xml" : {
       "topics" : {
-        "Java" : 9
+        "Java" : 8
       },
       "entries" : 10,
-      "matched" : 9
+      "matched" : 8
     },
     "https://foojay.io/index.xml" : {
       "topics" : {
