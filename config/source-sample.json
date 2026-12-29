@@ -1,16 +1,16 @@
 {
-  "until" : "2026-12-28T15:17:00Z",
+  "until" : "2026-12-29T06:13:00Z",
   "feeds" : {
     "https://quarkus.io/feed.xml" : {
       "topics" : {
-        "Quarkus" : 45,
-        "Java" : 15,
+        "Quarkus" : 41,
+        "Java" : 14,
         "MCP" : 3,
         "LangChain4j" : 4,
         "Agents" : 6
       },
-      "entries" : 45,
-      "matched" : 45
+      "entries" : 41,
+      "matched" : 41
     },
     "https://docs.langchain4j.dev/blog/rss.xml" : {
       "topics" : {
@@ -31,8 +31,8 @@
       "topics" : {
         "Java" : 22,
         "Agents" : 2,
-        "Skills" : 1,
-        "MCP" : 1
+        "MCP" : 1,
+        "Skills" : 1
       },
       "entries" : 30,
       "matched" : 24
@@ -66,19 +66,19 @@
       "topics" : {
         "Java" : 3
       },
-      "entries" : 7,
+      "entries" : 8,
       "matched" : 3
     },
     "https://camel.apache.org/blog/index.xml" : {
       "topics" : {
-        "Quarkus" : 5,
+        "Quarkus" : 4,
         "MCP" : 4,
         "Agents" : 3,
         "Java" : 2,
         "LangChain4j" : 2
       },
-      "entries" : 34,
-      "matched" : 12
+      "entries" : 33,
+      "matched" : 11
     },
     "https://github.com/modelcontextprotocol/java-sdk/releases.atom" : {
       "topics" : {
@@ -90,12 +90,13 @@
     },
     "https://github.com/langchain4j/langchain4j/releases.atom" : {
       "topics" : {
-        "LangChain4j" : 9,
-        "MCP" : 3,
-        "Agents" : 1
+        "Quarkus" : 1,
+        "LangChain4j" : 10,
+        "Agents" : 2,
+        "MCP" : 4
       },
-      "entries" : 9,
-      "matched" : 9
+      "entries" : 10,
+      "matched" : 10
     },
     "https://www.jvm-weekly.com/feed" : {
       "topics" : {
@@ -117,7 +118,7 @@
       "topics" : {
         "Agents" : 3
       },
-      "entries" : 10,
+      "entries" : 11,
       "matched" : 3
     },
     "https://www.gorkem-ercan.com/feed" : {
