@@ -1,24 +1,24 @@
 {
-  "until" : "2026-12-29T15:17:00Z",
+  "until" : "2026-12-30T06:13:00Z",
   "feeds" : {
     "https://quarkus.io/feed.xml" : {
       "topics" : {
-        "Quarkus" : 41,
-        "Java" : 14,
+        "Quarkus" : 40,
+        "Java" : 13,
         "MCP" : 3,
         "LangChain4j" : 4,
         "Agents" : 6
       },
-      "entries" : 41,
-      "matched" : 41
+      "entries" : 40,
+      "matched" : 40
     },
     "https://docs.langchain4j.dev/blog/rss.xml" : {
       "topics" : {
-        "LangChain4j" : 1,
+        "LangChain4j" : 2,
         "Agents" : 1
       },
-      "entries" : 1,
-      "matched" : 1
+      "entries" : 2,
+      "matched" : 2
     },
     "https://inside.java/feed.xml" : {
       "topics" : {
@@ -29,13 +29,13 @@
     },
     "https://foojay.io/index.xml" : {
       "topics" : {
-        "Java" : 22,
+        "Java" : 19,
         "Agents" : 2,
         "MCP" : 1,
         "Skills" : 1
       },
       "entries" : 30,
-      "matched" : 24
+      "matched" : 21
     },
     "https://blog.modelcontextprotocol.io/index.xml" : {
       "topics" : {
@@ -71,14 +71,14 @@
     },
     "https://camel.apache.org/blog/index.xml" : {
       "topics" : {
+        "Agents" : 4,
         "Quarkus" : 4,
         "MCP" : 4,
-        "Agents" : 3,
         "Java" : 2,
         "LangChain4j" : 2
       },
-      "entries" : 33,
-      "matched" : 11
+      "entries" : 34,
+      "matched" : 12
     },
     "https://github.com/modelcontextprotocol/java-sdk/releases.atom" : {
       "topics" : {
@@ -91,12 +91,12 @@
     "https://github.com/langchain4j/langchain4j/releases.atom" : {
       "topics" : {
         "Quarkus" : 1,
-        "LangChain4j" : 10,
+        "LangChain4j" : 9,
         "Agents" : 2,
         "MCP" : 4
       },
-      "entries" : 10,
-      "matched" : 10
+      "entries" : 9,
+      "matched" : 9
     },
     "https://www.jvm-weekly.com/feed" : {
       "topics" : {
@@ -158,10 +158,10 @@
     },
     "https://wonderingaboutai.substack.com/feed" : {
       "topics" : {
-        "Agents" : 2
+        "Agents" : 3
       },
-      "entries" : 4,
-      "matched" : 2
+      "entries" : 5,
+      "matched" : 3
     }
   }
 }
