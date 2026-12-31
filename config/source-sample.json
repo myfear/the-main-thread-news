@@ -1,5 +1,5 @@
 {
-  "until" : "2026-12-30T06:13:00Z",
+  "until" : "2026-12-30T15:17:00Z",
   "feeds" : {
     "https://quarkus.io/feed.xml" : {
       "topics" : {
@@ -29,13 +29,13 @@
     },
     "https://foojay.io/index.xml" : {
       "topics" : {
-        "Java" : 19,
+        "Java" : 18,
         "Agents" : 2,
         "MCP" : 1,
         "Skills" : 1
       },
-      "entries" : 30,
-      "matched" : 21
+      "entries" : 29,
+      "matched" : 20
     },
     "https://blog.modelcontextprotocol.io/index.xml" : {
       "topics" : {
@@ -47,12 +47,11 @@
     },
     "https://spring.io/blog.atom" : {
       "topics" : {
-        "Java" : 2,
-        "Agents" : 1,
-        "MCP" : 1
+        "Java" : 1,
+        "Agents" : 1
       },
       "entries" : 4,
-      "matched" : 2
+      "matched" : 1
     },
     "https://blog.jetbrains.com/idea/feed/" : {
       "topics" : {
@@ -90,21 +89,21 @@
     },
     "https://github.com/langchain4j/langchain4j/releases.atom" : {
       "topics" : {
+        "LangChain4j" : 10,
+        "Agents" : 3,
         "Quarkus" : 1,
-        "LangChain4j" : 9,
-        "Agents" : 2,
         "MCP" : 4
       },
-      "entries" : 9,
-      "matched" : 9
+      "entries" : 10,
+      "matched" : 10
     },
     "https://www.jvm-weekly.com/feed" : {
       "topics" : {
-        "Java" : 14,
-        "Agents" : 4
+        "Java" : 13,
+        "Agents" : 3
       },
-      "entries" : 15,
-      "matched" : 14
+      "entries" : 14,
+      "matched" : 13
     },
     "https://javabulletin.substack.com/feed" : {
       "topics" : {
