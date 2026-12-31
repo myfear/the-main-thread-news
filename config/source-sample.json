@@ -1,5 +1,5 @@
 {
-  "until" : "2026-12-30T15:17:00Z",
+  "until" : "2026-12-31T06:13:00Z",
   "feeds" : {
     "https://quarkus.io/feed.xml" : {
       "topics" : {
@@ -29,13 +29,13 @@
     },
     "https://foojay.io/index.xml" : {
       "topics" : {
-        "Java" : 18,
+        "Java" : 19,
         "Agents" : 2,
         "MCP" : 1,
         "Skills" : 1
       },
-      "entries" : 29,
-      "matched" : 20
+      "entries" : 30,
+      "matched" : 21
     },
     "https://blog.modelcontextprotocol.io/index.xml" : {
       "topics" : {
@@ -76,7 +76,7 @@
         "Java" : 2,
         "LangChain4j" : 2
       },
-      "entries" : 34,
+      "entries" : 32,
       "matched" : 12
     },
     "https://github.com/modelcontextprotocol/java-sdk/releases.atom" : {
