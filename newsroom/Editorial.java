@@ -6,6 +6,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.text.Normalizer;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -16,6 +17,7 @@ import java.util.HexFormat;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
+import java.util.concurrent.ExecutionException;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import java.util.regex.MatchResult;
@@ -77,14 +79,10 @@ final class Editorial {
     // Neither raw process output nor a parser exception containing that output belongs in the CI log.
     private static ObjectNode parse(String text) {
         try {
-            ObjectNode parsed = READER.readValue(text);
-            if (parsed != null) {
-                return parsed;
-            }
+            return READER.readValue(text);
         } catch (IOException ignored) {
-            // Report the same sanitized error for malformed JSON and a missing object.
+            return null;
         }
-        throw new IllegalArgumentException("Invalid editor JSON");
     }
 
     private static double number(JsonNode node) {
@@ -92,24 +90,24 @@ final class Editorial {
     }
 
     static Result parseResult(int exit, String output, String error, String apiKey) {
-        var result = exit == 0 ? parse(output) : Newsroom.JSON.createObjectNode();
-        if (exit != 0 || !"result".equals(result.path("type").asText()) || !"success".equals(result.path("status").asText())) {
-            String diagnostic = (error + output).toLowerCase(Locale.ROOT);
-            String hint = List.of("unauthorized", "invalid api key", "forbidden", "authentication", "rate limit",
-                    "insufficient", "max_cost", "max_turns", "team id", "unknown option", "connection", "timeout")
-                    .stream().filter(diagnostic::contains).findFirst().orElse("no successful result");
-            throw new IllegalArgumentException("Bob failed, exit " + exit + ", " + hint);
+        var result = parse(output);
+        if (exit != 0 || result == null || !"result".equals(result.path("type").asText())
+                || !"success".equals(result.path("status").asText())) {
+            throw BobFailure.classify(exit, result, output.isBlank(), error);
         }
         var stats = result.path("stats");
         double cost = number(stats.path("session_costs"));
         if (number(stats.path("tool_calls")) != 0 || !Double.isFinite(cost) || cost < 0 || cost > 1) {
-            throw new IllegalArgumentException("Unexpected tool call or cost");
+            throw new BobFailure("Unexpected tool call or cost");
         }
         String message = result.path("last_message").asText("").strip();
         var fence = FENCE.matcher(message);
         var json = parse(fence.matches() ? fence.group(1) : message);
+        if (json == null) {
+            throw new BobFailure("Invalid editor JSON");
+        }
         if (json.toString().contains(apiKey)) {
-            throw new IllegalArgumentException("Unsafe editor output");
+            throw new BobFailure("Unsafe editor output");
         }
         return new Result(json, cost);
     }
@@ -119,7 +117,7 @@ final class Editorial {
             byte[] data = input.readNBytes(OUTPUT_LIMIT + 1);
             if (data.length > OUTPUT_LIMIT) {
                 terminate(process);
-                throw new IOException("Bob output exceeded 8 MiB");
+                throw new BobFailure("Bob output exceeded 8 MiB");
             }
             return new String(data, StandardCharsets.UTF_8);
         }
@@ -135,11 +133,57 @@ final class Editorial {
         }
     }
 
-    static Result edit(List<ObjectNode> candidates, String apiKey) throws Exception {
+    @FunctionalInterface
+    interface Attempt {
+        Result run(long deadline) throws Exception;
+    }
+
+    @FunctionalInterface
+    interface Report {
+        void write(String message, boolean retrying) throws IOException;
+    }
+
+    static Result withRetry(Attempt attempt, Duration delay, Report report) throws Exception {
+        long deadline = System.nanoTime() + Duration.ofMinutes(6).toNanos();
+        for (int number = 1; ; number++) {
+            try {
+                return attempt.run(deadline);
+            } catch (BobFailure failure) {
+                boolean retry = number == 1 && failure.retryable && deadline - System.nanoTime() > delay.toNanos();
+                String message = "Bob attempt " + number + "/2 failed (" + failure.getMessage() + ").";
+                if (!retry) {
+                    report.write(message, false);
+                    throw new IllegalArgumentException(message);
+                }
+                report.write(message + " Retrying once in " + delay.toSeconds() + " seconds.", true);
+                Thread.sleep(delay);
+            }
+        }
+    }
+
+    static Result edit(List<ObjectNode> candidates, String apiKey, Report report) throws Exception {
         if (apiKey == null || apiKey.isBlank()) {
             throw new IllegalArgumentException("Supply BOB_API_KEY or a local --key-file");
         }
         byte[] input = prompt(candidates).getBytes(StandardCharsets.UTF_8);
+        return withRetry(deadline -> {
+            try {
+                return invoke(input, apiKey, deadline);
+            } catch (BobFailure safe) {
+                throw safe;
+            } catch (ExecutionException pipe) {
+                // Pipe exceptions and paths in the temporary workspace can contain child-controlled data.
+                if (pipe.getCause() instanceof BobFailure safe) {
+                    throw safe;
+                }
+                throw new BobFailure("Bob process I/O failed");
+            } catch (IOException | RuntimeException ignored) {
+                throw new BobFailure("Bob process or workspace failed");
+            }
+        }, Duration.ofSeconds(5), report);
+    }
+
+    private static Result invoke(byte[] input, String apiKey, long deadline) throws Exception {
         Path work = Files.createTempDirectory("main-thread-");
         try {
             var builder = new ProcessBuilder("bob", "run", "--accept-license", "--trust", "--format", "json",
@@ -156,6 +200,9 @@ final class Editorial {
 
             // Pump all three pipes concurrently. A blocked stdin write must count against the timeout.
             try (var tasks = Executors.newVirtualThreadPerTaskExecutor()) {
+                if (deadline - System.nanoTime() <= 0) {
+                    throw new BobFailure("Bob edition deadline expired");
+                }
                 Process process = builder.start();
                 try {
                     var stdout = tasks.submit(() -> readOutput(process, process.getInputStream()));
@@ -166,9 +213,8 @@ final class Editorial {
                         }
                         return null;
                     });
-                    int timeoutMinutes = 6;
-                    if (!process.waitFor(timeoutMinutes, TimeUnit.MINUTES)) {
-                        throw new IOException("Bob did not complete within " + timeoutMinutes + " minutes");
+                    if (!process.waitFor(deadline - System.nanoTime(), TimeUnit.NANOSECONDS)) {
+                        throw new BobFailure("Bob did not complete within the six-minute edition budget");
                     }
                     var result = parseResult(process.exitValue(), stdout.get(), stderr.get(), apiKey);
                     stdin.get();

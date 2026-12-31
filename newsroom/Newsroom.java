@@ -1,5 +1,5 @@
 //JAVA 25
-//SOURCES Plan.java Stories.java Fetch.java Feeds.java DailyFeeds.java Ranking.java Editorial.java ArticleCards.java SourceDirectory.java Site.java Verify.java
+//SOURCES Plan.java Stories.java Fetch.java Feeds.java DailyFeeds.java Ranking.java Editorial.java BobFailure.java ArticleCards.java SourceDirectory.java Site.java Verify.java
 //DEPS com.fasterxml.jackson.dataformat:jackson-dataformat-yaml:2.22.2
 //DEPS org.jsoup:jsoup:1.23.2
 //DEPS org.apache.httpcomponents.client5:httpclient5:5.6.5
@@ -172,7 +172,13 @@ public class Newsroom {
             draft = new Editorial.Result(empty, 0);
         } else {
             long start = System.nanoTime();
-            draft = Editorial.edit(batch.candidates(), key);
+            draft = Editorial.edit(batch.candidates(), key, (message, retrying) -> {
+                String line = id + " · " + message;
+                Plan.report("GITHUB_STEP_SUMMARY", line);
+                if (retrying) {
+                    System.err.println(("true".equals(System.getenv("GITHUB_ACTIONS")) ? "::warning::" : "") + line);
+                }
+            });
             System.out.println("Editor completed in " + (System.nanoTime() - start) / 1_000_000 + " ms");
         }
         var rejected = new ArrayList<String>();

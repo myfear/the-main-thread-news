@@ -1,5 +1,6 @@
 import java.nio.file.FileAlreadyExistsException;
 import java.nio.file.Files;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -202,6 +203,101 @@ final class EditorialTests {
         reject(() -> Editorial.parseResult(0, report.toString(), "", "sensitive"));
     }
 
+    private static BobFailure failure(int exit, String output, String error) {
+        try {
+            Editorial.parseResult(exit, output, error, "private-key");
+            throw new AssertionError("Bob failure accepted");
+        } catch (BobFailure failure) {
+            check(failure.getCause() == null && !failure.getMessage().contains("private-")
+                    && !failure.getMessage().contains("::") && !failure.getMessage().contains("\n"), "Unsafe Bob diagnostic");
+            return failure;
+        }
+    }
+
+    private static void diagnostics() {
+        String secret = "Authorization: Bearer private-key\n::error::private-draft\nrequest-id: private-id";
+        for (int code : List.of(408, 429, 500, 502, 503, 504)) {
+            var failure = failure(1, "", "Request failed with status code " + code + "\n" + secret);
+            check(failure.retryable && failure.getMessage().contains("HTTP " + code), "Transient HTTP response");
+        }
+        for (String signal : List.of("ECONNRESET", "EAI_AGAIN", "ETIMEDOUT", "socket hang up", "Too many requests",
+                "Unable to connect to Bob's backend service.", "Using API key authentication.\nHTTP/1.1 503",
+                "Bob's backend service is experiencing issues. Please try again.")) {
+            check(failure(1, "", signal + "\n" + secret).retryable, "Transient Bob diagnostic");
+        }
+        for (String signal : List.of("HTTP 400", "HTTP 401 timeout", "HTTP 403", "HTTP 501", "HTTP 503 HTTP 401",
+                "HTTP 429 insufficient_quota", "Invalid or expired API key. HTTP 503", "max_cost", "max_turns",
+                "Team budget exceeded. HTTP 429", "Authentication failed. timeout", "unknown option --mode", "team id",
+                "ticket 503", "connection", "private-unknown", "")) {
+            check(!failure(1, "", signal + "\n" + secret).retryable, "Permanent or unknown Bob diagnostic");
+        }
+        check(failure(1, "", "").getMessage().equals("exit 1, stdout empty, stderr empty, unclassified"),
+                "Distinguish silent exits from unrecognized diagnostics");
+        check(failure(1, "", "HTTP 401 " + secret).getMessage().endsWith("HTTP 401, authentication"),
+                "Distinguish an invalid credential from an unavailable service");
+        check(!failure(1, """
+                {"type":"error","message":"private-key","prompt":"HTTP 503","request_id":"timeout"}
+                """, "").retryable, "Ignore unrelated JSON fields");
+        for (String stats : List.of("{\"session_costs\":0.01,\"tool_calls\":0}", "{\"session_costs\":0,\"tool_calls\":1}", "{}")) {
+            check(!failure(1, "{\"type\":\"error\",\"stats\":" + stats + "}", "HTTP 503").retryable,
+                    "Do not repeat a possibly billed or tool-using session");
+        }
+        for (String output : List.of("{private-key", "{\"private-key\":1,\"private-key\":2}", "{} {}",
+                "{\"type\":\"result\",\"status\":\"success\",\"last_message\":\"HTTP 503 private-draft\"}",
+                "{\"type\":\"error\",\"last_message\":\"HTTP 503 private-draft\"}")) {
+            check(!failure(1, output, "HTTP 503").retryable, "Malformed output or a draft cannot trigger another charge");
+        }
+    }
+
+    private static void retries() throws Exception {
+        String error = """
+                {"type":"result","status":"error","error":{"statusCode":503,"message":"private-key",
+                 "request_id":"private-id"},"prompt":"private-prompt","task_id":"private-task"}
+                """;
+        var envelope = Newsroom.JSON.createObjectNode().put("type", "result").put("status", "success")
+                .put("last_message", edition().toString());
+        envelope.putObject("stats").put("session_costs", 0.1).put("tool_calls", 0);
+        String success = envelope.toString();
+        var notices = new ArrayList<String>();
+        var attempts = new ArrayList<Long>();
+        Editorial.Report report = (message, retrying) -> notices.add(retrying + " " + message);
+        var result = Editorial.withRetry(deadline -> {
+            attempts.add(deadline);
+            return Editorial.parseResult(0, attempts.size() == 1 ? error : success, "private-stderr", "private-key");
+        }, Duration.ZERO, report);
+        check(result.cost() == 0.1 && result.json().equals(edition()) && attempts.size() == 2
+                && attempts.getFirst().equals(attempts.getLast()), "One shared deadline, one successful retry");
+        check(notices.equals(List.of("true Bob attempt 1/2 failed (exit 0, stdout error, stderr present, HTTP 503, "
+                + "service unavailable). Retrying once in 0 seconds.")), "Only allowlisted diagnostics in the retry notice");
+
+        attempts.clear();
+        notices.clear();
+        reject(() -> Editorial.withRetry(deadline -> {
+            attempts.add(deadline);
+            return Editorial.parseResult(1, "", "HTTP 429\n::error::private-key", "private-key");
+        }, Duration.ZERO, report));
+        check(attempts.size() == 2 && notices.size() == 2 && notices.getLast().equals(
+                "false Bob attempt 2/2 failed (exit 1, stdout empty, stderr present, HTTP 429, rate limited)."),
+                "No third invocation or raw stderr after repeated failures");
+
+        attempts.clear();
+        reject(() -> Editorial.withRetry(deadline -> {
+            attempts.add(deadline);
+            return Editorial.parseResult(1, "", "HTTP 502", "private-key");
+        }, Duration.ofMinutes(6), report));
+        check(attempts.size() == 1, "Skip a retry that would exceed the deadline");
+
+        for (String output : List.of("", "private-invalid", "{\"type\":\"error\",\"message\":\"invalid API key\"}",
+                success.replace("briefs", "private-key"), success.replace("0.1", "2.0"))) {
+            attempts.clear();
+            reject(() -> Editorial.withRetry(deadline -> {
+                attempts.add(deadline);
+                return Editorial.parseResult(0, output, "HTTP 502 private-key", "private-key");
+            }, Duration.ZERO, report));
+            check(attempts.size() == 1, "Invalid editor responses must fail immediately");
+        }
+    }
+
     private static void rejectEdition(ObjectNode drafts, List<ObjectNode> candidates) throws Exception {
         reject(() -> Editorial.select(drafts, candidates, new ArrayList<>()));
     }
@@ -396,6 +492,8 @@ final class EditorialTests {
         fingerprints();
         related();
         editor();
+        diagnostics();
+        retries();
         selection();
         wrapping();
         partialEdition();

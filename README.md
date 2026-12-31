@@ -102,13 +102,13 @@ To test a project URL, export `SITE_URL=https://myfear.github.io` and `QUARKUS_H
 ### Check the newsroom
 
 - Run `jbang newsroom/Plan.java` to see the latest cutoff. Pass an ID such as `2026-12-16-berlin` to check a particular edition. Run `GITHUB_EVENT_NAME=schedule jbang newsroom/Plan.java` to preview automatic catch-up. Planning reads the clock and the edition directory without contacting any publisher or editor.
-- Run `jbang newsroom/Checks.java` for offline tests of the planner, collector, ranking, editor output, atomic saves and saved URL fingerprints.
+- Run `jbang newsroom/Checks.java` for offline tests of the planner, collector, ranking, editor output, retry decisions, log safety, atomic saves and saved URL fingerprints.
 - Run `jbang newsroom/Newsroom.java feeds` to check the live sources without calling Bob. Add `--save-sample` to replace the saved directory counts after a successful check, then repeat the build steps.
 - After `prepare`, optionally run `node --test tests/brief-search.test.mjs` with Node.js 24 or newer to exercise browser search locally. It uses the same Lunr 2.3.9 file that JBang extracts from the pinned Maven artifact. There is no npm install for site builds or tests.
 
 ### Private editorial review
 
-Only drafting requires [IBM Bob Shell 2.2.0](https://www.npmjs.com/package/@ibm/bob/v/2.2.0) and Node.js 24. Keep the dedicated key file outside this checkout. Only run Bob if you accept its license and the cost of each invocation. The editor passes `--accept-license`, limits each invocation to six minutes and one Bobcoin, and disables tools, subagents and MCP.
+Only drafting requires [IBM Bob Shell 2.2.0](https://www.npmjs.com/package/@ibm/bob/v/2.2.0) and Node.js 24. Keep the dedicated key file outside this checkout. Only run Bob if you accept its license and the cost of each invocation. The editor passes `--accept-license`, limits each invocation to one Bobcoin and disables tools, subagents and MCP. Both attempts share a six-minute deadline per edition. A retry can incur a second charge.
 
 ```sh
 npm install --global --ignore-scripts @ibm/bob@2.2.0
@@ -147,7 +147,13 @@ Project-owned workflow code uses Java and Bash. Two exceptions allow vendor Java
 
 ### Recover a missed edition
 
-Check **Draft and validate briefs** and the job summary. When Bob returns a draft, the workflow reports the cost in Bobcoins even if validation fails. Each rejected brief gets a warning with the reason and the opaque source ID when Java recognizes it. Draft text and proof passages stay out of the logs.
+Check **Draft and validate briefs** and the job summary. Each failure shows the attempt number and a short reason. When Bob exits with an error, the newsroom also reports the exit code, the response format, whether stderr was present and any HTTP status it recognized. It omits raw output, request IDs, credentials, drafts and proof passages. An `unclassified` failure means Bob gave no recognized reason.
+
+For HTTP 408, 429, 500, 502, 503 or 504 and recognized temporary network, rate limit or service errors, the newsroom waits five seconds and retries once with the same shortlist. If Bob returns session statistics with the error, a retry requires zero cost and zero tool calls.
+
+Authentication errors, exhausted budgets, configuration errors, cost or turn limits, unknown failures and invalid drafts stop drafting without an immediate retry. For an authentication error, check the expiry of `BOB_API_KEY`. For a quota error, check the account balance.
+
+When Bob returns a draft, the workflow reports that attempt's cost in Bobcoins even if validation fails. Each rejected brief gets a warning with the reason and the opaque source ID when Java recognizes it.
 
 If every proposed brief fails validation, the workflow leaves the edition open for retry. An invalid response structure, duplicate source IDs or an edition that exceeds the story limits also stops publication. If some briefs pass and the edition passes its checks, the saved edition is complete. A retry won't fill in the dropped stories.
 
