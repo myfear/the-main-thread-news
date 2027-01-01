@@ -1,5 +1,5 @@
 {
-  "until" : "2027-01-01T06:13:00Z",
+  "until" : "2027-01-01T15:17:00Z",
   "feeds" : {
     "https://quarkus.io/feed.xml" : {
       "topics" : {
@@ -73,7 +73,7 @@
         "Java" : 2,
         "LangChain4j" : 2
       },
-      "entries" : 32,
+      "entries" : 33,
       "matched" : 12
     },
     "https://github.com/modelcontextprotocol/java-sdk/releases.atom" : {
