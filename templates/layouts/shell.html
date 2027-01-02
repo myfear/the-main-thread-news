@@ -42,18 +42,34 @@
     <script type="application/ld+json">{=page.data.jsonLd.raw}</script>
     {#bundle key="share" /}
   {/if}
-  <script type="module" src="{=root}follow.js"></script>
+  <script type="module" src="{=root}controls.js"></script>
   <script type="module" src="{=root}search.js"></script>
 </head>
 <body>
   <a class="skip" href="#main">Skip to content</a>
   <header>
+    {#if page.data.story??}
+    <nav class="reader-tools" aria-label="Publication">
+      <a class="nameplate" href="{=root}" aria-label="The Main Thread News home">
+        <img src="{=root}thread.svg" alt="" width="34" height="31">
+        <span>The Main Thread <i>News</i></span>
+      </a>
+      <details class="topic-menu" name="publication">
+        <summary>Topics</summary>
+        <div class="fold"><div class="topic-links">
+          {#for topic in site.data.topics}
+            <a href="{=root}{=topic.link}">{=topic.label}</a>
+          {/for}
+        </div></div>
+      </details>
+      <a href="{=root}archive/">Archive</a>
+      {#include partials/tools /}
+    </nav>
+    {#else}
     <div class="tools">
       <a class="mark" href="{=root}" aria-label="Front page"><img src="{=root}thread.svg" alt="" width="34" height="31"></a>
       <nav aria-label="Publication">{#include partials/nav /}</nav>
-      <button id="open" aria-label="Search" aria-controls="search-panel" aria-expanded="false" hidden>{#include partials/icon name='search' /}<span>Search</span></button>
-      <a class="newsletter" href="https://www.the-main-thread.com/subscribe" aria-label="Newsletter subscription for The Main Thread">Newsletter{#include partials/icon name='external' /}</a>
-      {#include partials/follow /}
+      {#include partials/tools /}
     </div>
     <a class="masthead" href="{=root}">The Main Thread <i>News</i></a>
     {#if page.data.link == '/'}
@@ -65,9 +81,19 @@
         <a href="{=root}{=topic.link}"{#if page.data.link == topic.link} aria-current="page"{/if}>{=topic.label}</a>
       {/for}
     </nav>
+    {/if}
   </header>
   {#include partials/search /}
   <main id="main">{#insert /}</main>
+  {#if page.data.story??}
+  <footer class="reader-footer">
+    <nav aria-label="Publication information">
+      <a href="{=root}sources/">Sources</a>
+      <a href="{=root}about/">About the newsroom</a>
+    </nav>
+    <a class="longer" href="https://www.the-main-thread.com/"><span>Longer reads at</span> <i>The Main Thread</i>{#include partials/icon name='external' /}</a>
+  </footer>
+  {#else}
   <footer>
     <a class="imprint" href="{=root}">The Main Thread <i>News</i></a>
     <nav aria-label="Footer">{#include partials/nav /}
@@ -77,6 +103,7 @@
     <p>Briefs drafted with IBM Bob Shell. <a href="{=root}about/">Our editorial process</a></p>
     <p>Longer reads at <a href="https://www.the-main-thread.com/">The Main Thread{#include partials/icon name='external' /}</a></p>
   </footer>
+  {/if}
 </body>
 </html>
 {/let}

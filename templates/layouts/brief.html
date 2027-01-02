@@ -1,17 +1,39 @@
 ---
 layout: shell
 ---
-{#let story=page.data.story}
+{#let story=page.data.story edition=page.data.edition}
 <article class="detail">
   <h1>{=page.title}</h1>
   {#include partials/byline story=story /}
   <div class="body">{#insert /}</div>
-  {#include partials/tags story=story /}
-  <p class="credit">By {=site.title} · <time datetime="{=page.data.edition.day}">Published {=page.data.edition.shortDate}</time> · <a href="{=site.data.root}about/#review">Drafted with IBM Bob Shell</a></p>
-  {#include partials/share /}
-  {#if story.related??}
-    {#include partials/related item=story.related /}
-  {/if}
-  <a class="dateline" href="{=site.data.root}archive/#edition-{=page.data.edition.id}">{#include partials/dateline edition=page.data.edition /}<strong>View edition {#include partials/icon name='arrow' /}</strong></a>
+  <div class="credits">
+    {#include partials/tags story=story /}
+    <p class="credit"><span>By {=site.title} · </span><a href="{=site.data.root}about/#review">Drafted with IBM Bob Shell</a></p>
+  </div>
+  <div class="brief-actions">
+    <a class="edition-link" href="{=site.data.root}archive/#edition-{=edition.id}"
+       aria-label="View {=edition.morning} edition for {=edition.fullDate}">
+      {#include partials/icon name='sunrise' /}
+      <span>
+        <strong>{=edition.morning} edition {#include partials/icon name='arrow' /}</strong>
+        <time datetime="{=edition.day}">{=edition.fullDate}</time>
+      </span>
+    </a>
+    {#include partials/share /}
+  </div>
 </article>
+<section class="issue" aria-labelledby="issue-title" hidden>
+  <div class="issue-heading">
+    <h2 id="issue-title">{=edition.morning} edition</h2>
+    <button type="button">Close</button>
+  </div>
+  <time datetime="{=edition.day}">{=edition.fullDate}</time>
+  <ul>
+    {#for item in edition.headlines}
+      <li><a href="{=site.data.root}{=item.link}"{#if item.link == story.link} aria-current="page"{/if}>{=item.title}
+        <span>{=item.publisher}{#if item.link == story.link} · Current brief{/if}</span>
+      </a></li>
+    {/for}
+  </ul>
+</section>
 {/let}

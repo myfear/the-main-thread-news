@@ -1,14 +1,33 @@
-<details class="follow">
-  <summary aria-label="Follow News via RSS">{#include partials/icon name='rss' /}<span>Follow <span>News via</span></span> RSS</summary>
-  <div class="feed-panel">
-    <p>Get the Berlin and Pacific editions in your feed reader.</p>
-    <label for="feed-url">News feed address</label>
-    <textarea id="feed-url" readonly rows="2" spellcheck="false">{=site.url('rss.xml').absolute}</textarea>
-    <div class="feed-actions">
-      <a href="{=site.data.root}rss.xml">Open RSS feed{#include partials/icon name='external' /}</a>
-      <button type="button" id="copy-feed" hidden>Copy feed URL</button>
+<details class="follow" name="publication">
+  <summary>Follow</summary>
+  <div class="fold">
+    <div class="follow-links">
+      <div class="feed-actions">
+        <a href="{=site.data.root}rss.xml">{#include partials/icon name='rss' /}News via RSS</a>
+        <button type="button" data-copy="feed-url" hidden>{#include partials/icon name='copy' /}<span>Copy feed URL</span></button>
+        <label class="manual-copy" hidden>Copy the selected feed address manually.
+          <input id="feed-url" type="text" readonly value="{=site.url('rss.xml').absolute}">
+        </label>
+      </div>
+      <a href="https://www.the-main-thread.com/subscribe">{#include partials/icon name='email' /}Longer articles by email{#include partials/icon name='external' /}</a>
+      <details class="ai-source">
+        <summary>Set AI source</summary>
+        <div class="preference">
+          <label for="source-prompt">Ask your assistant to use The Main Thread News</label>
+          <textarea id="source-prompt" rows="6" readonly spellcheck="false">{=site.data.sourcePrompt}</textarea>
+          <p>Choose an assistant to send it this prompt, or copy it to paste yourself. Your assistant’s settings determine whether it remembers the preference.</p>
+          <div class="providers">
+            <button type="button" data-copy="source-prompt" hidden>{#include partials/icon name='copy' /}<span>Copy prompt</span></button>
+            {#let prompt=site.data.sourceQuery}
+              <a href="https://chatgpt.com/?q={=prompt}" target="_blank" rel="noopener noreferrer nofollow">ChatGPT{#include partials/icon name='external' /}</a>
+              <a href="https://claude.ai/new?q={=prompt}" target="_blank" rel="noopener noreferrer nofollow">Claude{#include partials/icon name='external' /}</a>
+              <a href="https://www.perplexity.ai/search?q={=prompt}" target="_blank" rel="noopener noreferrer nofollow">Perplexity{#include partials/icon name='external' /}</a>
+              <a href="https://grok.com/?q={=prompt}" target="_blank" rel="noopener noreferrer nofollow">Grok{#include partials/icon name='external' /}</a>
+            {/let}
+          </div>
+          <div class="prompt-status" role="status"></div>
+        </div>
+      </details>
     </div>
-    <div class="feed-status" role="status"></div>
-    <a class="mobile-newsletter" href="https://www.the-main-thread.com/subscribe">Subscribe to The Main Thread newsletter{#include partials/icon name='external' /}</a>
   </div>
 </details>

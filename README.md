@@ -6,13 +6,15 @@ The [source registry](config/sources.yml) combines project and community blogs, 
 
 ## Read an edition
 
-Select **Follow News via RSS** in the header to open the [News feed](https://news.the-main-thread.com/rss.xml) or copy its address into a feed reader. The panel and feed link work without JavaScript. **Newsletter** opens [The Main Thread subscription](https://www.the-main-thread.com/subscribe) for longer articles.
+Open **Follow** and select **News via RSS** to read the [News feed](https://news.the-main-thread.com/rss.xml). Use **Copy feed URL** to add it to a feed reader. **Longer articles by email** opens [The Main Thread subscription](https://www.the-main-thread.com/subscribe).
+
+To ask an assistant to consult the publication, open **Follow** and expand **Set AI source**. Review the prompt, then select **Copy prompt** or choose ChatGPT, Claude, Perplexity or Grok. Choosing a service opens it in a new tab with the displayed prompt in the URL. If the prompt doesn't appear, paste it into the chat. The service controls whether it remembers the preference. The site stores no AI preference.
 
 The RSS channel uses a [144 × 144 version of the four-thread logo](public/images/rss-logo.png). Each item links to its article card through `media:content` and `media:thumbnail`. Readers that skip images still get the full text and source.
 
 The front page shows the latest edition in full, followed by headlines and publishers from up to five earlier editions. Each topic page leads with its newest matching edition and lists all earlier matches. Select a headline to open the permanent brief. Use the publisher link beneath the headline of a full brief to read the original. On a phone, expand the headline count to jump to a brief in the latest edition.
 
-The [archive](https://news.the-main-thread.com/archive/) opens with the latest month. **Earlier months** skips to the older issues when available. Select a month to show or hide its daily headlines. **View edition** on a brief takes you straight to its Berlin or Pacific edition.
+On a brief, select the dated Berlin or Pacific edition to see its headlines. **Close** or Escape returns to the brief. Without JavaScript, the edition link takes you to the matching section of the [archive](https://news.the-main-thread.com/archive/). The archive opens with the latest month. **Earlier months** skips to older issues when available. Select a month to show or hide its daily headlines.
 
 The [Java page](https://news.the-main-thread.com/topics/java/) highlights up to three recent editions, one lead per edition. It shows the selection when at least two editions cover Java in the seven days ending with the latest issue.
 
@@ -95,7 +97,7 @@ New briefs use `/briefs/YYYY-MM-DD-region-slug/`. The newsroom limits the headli
 
 The verifier checks the channel logo, card dimensions and matching image URLs. It also checks each brief's publisher, full headline, source, permanent URL and edition date in structured data. The edition cutoff is a scheduling time. Only the day is used for publication.
 
-Individual briefs have [sharing links](templates/partials/share.html) for LinkedIn, Mastodon, Bluesky and email. They share the permanent News URL and work without JavaScript. **Copy link** uses the clipboard when available and selects the URL for manual copying if access fails.
+Use **Copy link** to copy the permanent URL. Open **Share** and select **Copy as Markdown** for the headline, edition, brief with inline code, original source, permanent URL, topics and drafting credit. Both actions keep AI preferences separate. If clipboard access fails, the page selects the text for manual copying. The [sharing links](templates/partials/share.html) for LinkedIn, Mastodon, Bluesky and email work without JavaScript, as do the topic, RSS, newsletter and assistant links.
 
 To test a project URL, export `SITE_URL=https://myfear.github.io` and `QUARKUS_HTTP_ROOT_PATH=/the-main-thread-news` before all three build steps. The [validation workflow](.github/workflows/validate.yml) uses this path and adds a synthetic story in its isolated checkout.
 

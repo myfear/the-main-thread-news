@@ -119,8 +119,12 @@ final class Verify {
                 "Expected a 1200 × 630 social image at " + path);
     }
 
-    private static void sharing(Document page, String title, String link) {
-        var group = one(page, "main article .sharing[role=group]");
+    private static void sharing(Document page, ObjectNode story, String link) {
+        String title = story.path("title").asText();
+        var actions = one(page, "main article .brief-actions");
+        one(actions, ".edition-link + button.copy-link[data-copy=brief-url][hidden]");
+        one(actions, "details.share:not([open]) > summary:matchesOwn(^Share$)");
+        var group = one(actions, ".share .sharing[role=group]");
         String url = URLEncoder.encode(link, StandardCharsets.UTF_8);
         String subject = URLEncoder.encode(title, StandardCharsets.UTF_8).replace("+", "%20");
         String text = subject + "%0A%0A" + url;
@@ -129,8 +133,37 @@ final class Verify {
                 "https://share.joinmastodon.org/#text=" + text,
                 "https://bsky.app/intent/compose?text=" + text,
                 "mailto:?subject=" + subject + "&body=" + url)), "Wrong share links on " + link);
-        one(group, "button.copy-link[hidden]");
-        require(one(page, ".manual-copy input[readonly]").val().equals(link), "Wrong copy link on " + link);
+        require(one(actions, ".manual-copy #brief-url[readonly]").val().equals(link), "Wrong copy link on " + link);
+        one(group, "button[data-copy=brief-markdown][hidden]");
+        String markdown = one(group, "textarea#brief-markdown[readonly]").wholeText();
+        var tags = story.path("tags").valueStream().map(JsonNode::asText).toList();
+        String expected = "# " + title + "\n\nThe Main Thread News · " + one(actions, "strong").text()
+                + " · " + one(actions, "time").text() + "\n\n" + story.path("body").asText()
+                + "\n\n[Original at " + Site.credit(story).path("publisher").asText() + "](<"
+                + story.path("url").asText() + ">) · [News brief](" + link + ")\n\nTopics: "
+                + String.join(", ", tags) + "\n\nDrafted with IBM Bob Shell.";
+        require(markdown.equals(expected), "Wrong Markdown or unexpected extra instructions on " + link);
+    }
+
+    private static void follow(Document page, String home, String base) {
+        var follow = one(page, "header details.follow:not([open])");
+        one(follow, "summary:matchesOwn(^Follow$)");
+        one(follow, "a[href='" + base + "rss.xml']");
+        one(follow, "button[data-copy=feed-url][hidden]");
+        one(follow, "a[href='https://www.the-main-thread.com/subscribe']");
+        require(one(follow, "input#feed-url[readonly]").val().equals(home + "rss.xml"), "Wrong RSS address");
+        var ai = one(follow, "details.ai-source:not([open])");
+        one(ai, "summary:matchesOwn(^Set AI source$)");
+        one(ai, "button[data-copy=source-prompt][hidden]");
+        String prompt = one(ai, "textarea#source-prompt[readonly]").wholeText();
+        require(prompt.contains("https://news.the-main-thread.com/") && prompt.contains("original sources")
+                && !prompt.contains("/briefs/"), "Expected a publication-wide preference");
+        String query = URLEncoder.encode(prompt, StandardCharsets.UTF_8).replace("+", "%20");
+        var providers = ai.select("a[target=_blank][rel~=noreferrer]");
+        require(providers.eachText().equals(List.of("ChatGPT", "Claude", "Perplexity", "Grok"))
+                && providers.eachAttr("href").equals(List.of("https://chatgpt.com/?q=" + query,
+                        "https://claude.ai/new?q=" + query, "https://www.perplexity.ai/search?q=" + query,
+                        "https://grok.com/?q=" + query)), "AI links must send exactly the displayed prompt");
     }
 
     private static void shareFont(Path root, String base, Document page) throws Exception {
@@ -154,13 +187,18 @@ final class Verify {
         one(page, "head link[rel=apple-touch-icon][href='" + base + "apple-touch-icon.png'][sizes=180x180]");
         one(page, "head link[rel=manifest][href='" + base + "site.webmanifest']");
         one(page, "script[src='" + base + "search.js']");
-        one(page, "script[type=module][src='" + base + "follow.js']");
-        one(page, "header .follow summary[aria-label='Follow News via RSS']");
-        one(page, "header .follow a[href='" + base + "rss.xml']");
-        one(page, "header .follow button#copy-feed[hidden]");
-        one(page, "header .newsletter[href='https://www.the-main-thread.com/subscribe']");
-        require(one(page, "header textarea#feed-url[readonly]").val().equals(origin + base + "rss.xml"),
-                "Wrong RSS address in " + file);
+        one(page, "script[type=module][src='" + base + "controls.js']");
+        follow(page, origin + base, base);
+        if (expected == 1) {
+            var nav = one(page, "header .reader-tools");
+            one(nav, "a.nameplate[href='" + base + "']");
+            one(nav, "a[href='" + base + "archive/']");
+            one(nav, "button#open[hidden]");
+            var topics = one(nav, "details.topic-menu:not([open])");
+            require(topics.select("a").eachText().equals(Newsroom.topics()), "Missing topics in " + file);
+            one(page, "footer a[href='" + base + "sources/']");
+            one(page, "footer a[href='" + base + "about/']");
+        }
         int directory = file.equals("sources/index.html") ? 1 : 0;
         require(page.select("script[type=module][src='" + base + "sources.js']").size() == directory
                 && page.select("link[rel=stylesheet][href='" + base + "sources.css']").size() == directory
@@ -322,8 +360,7 @@ final class Verify {
                 && summary.equals(Site.description(story)) && summary.length() <= 180
                 && one(page, "meta[property=og:description]").attr("content").equals(summary),
                 "Wrong search or social preview on " + link);
-        require(one(page, "main .credit time[datetime='" + day + "']").text().startsWith("Published "),
-                "Missing publication date on " + link);
+        one(page, "main .edition-link time[datetime='" + day + "']");
         var schema = Newsroom.JSON.readTree(one(page, "head script[type='application/ld+json']").data());
         require(schema.path("@context").asText().equals("https://schema.org")
                 && schema.path("@type").asText().equals("NewsArticle")
@@ -411,6 +448,11 @@ final class Verify {
             require(one(topic, "header [aria-current=page]").attr("href").equals(base + path),
                     "Missing active topic " + tag);
         }
+        var issueLinks = new HashMap<String, List<String>>();
+        for (var story : stories) {
+            issueLinks.computeIfAbsent(story.path("edition").asText(), id -> new ArrayList<>())
+                    .add(base + relative(story));
+        }
         for (int i = 0; i < stories.size(); i++) {
             var story = stories.get(i);
             String link = home + relative(story);
@@ -425,13 +467,17 @@ final class Verify {
             String card = "og/" + relative(story).replaceFirst("/$", ".png");
             checkCard(root.resolve(card));
             articleMetadata(page, story, link, home + card);
-            sharing(page, story.get("title").asText(), link);
+            sharing(page, story, link);
             if (i == 0) {
                 shareFont(root, base, page);
             }
+            String edition = story.get("edition").asText();
             require(one(page, "main h1").text().equals(story.get("title").asText())
-                    && one(page, "main .dateline").attr("href").equals(base + "archive/#edition-" + story.get("edition").asText()),
+                    && one(page, "main .edition-link").attr("href").equals(base + "archive/#edition-" + edition),
                     "Wrong headline or archive link " + link);
+            var issue = one(page, "main .issue[hidden]");
+            require(one(issue, "a[aria-current=page]").attr("href").equals(base + relative(story))
+                    && issue.select("li a").eachAttr("href").equals(issueLinks.get(edition)), "Wrong edition list " + link);
             byline(one(page, "main article"), story);
             require(one(page, "article .body p").wholeText().equals(story.get("body").asText().replace("`", "")),
                     "Rendered text differs from Markdown " + link);
